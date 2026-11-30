@@ -46,6 +46,7 @@ test('mağazadan alınan görünüm yenilemeden sonra masada kullanılır', asyn
   await page.locator('[data-equip="kale"]').click();
   await expect(page.locator('[data-equip="kale"]')).toBeDisabled();
   await page.locator('[data-shop-tab="plate"]').click();
+  await expect(page.locator('[data-product="mermer"] .shop-plate-preview')).toContainText(account.user.name);
   await page.locator('[data-confirm-buy="mermer"]').click();
   await page.locator('[data-buy="mermer"]').click();
   await expect(page.locator('.shop-wallet')).toContainText('50');
@@ -61,7 +62,9 @@ test('mağazadan alınan görünüm yenilemeden sonra masada kullanılır', asyn
   await bots(page);
   const card = page.locator('#playerList li').filter({ hasText: account.user.name });
   await expect(card.locator('.token-chip')).toContainText('♜');
-  await expect(card.locator('.shop-nameplate')).toHaveCSS('background-color', 'rgb(249, 237, 209)');
+  await expect(card).toHaveAttribute('data-plate', 'mermer');
+  await expect(card).toHaveCSS('background-color', 'rgb(249, 237, 209)');
+  await expect(card.locator('.cash')).toHaveCSS('color', 'rgb(59, 42, 20)');
 });
 test('mağazadan kuşanılan zar yalnızca oyuncu zar attığında görünür', async ({ page, request }) => {
   const account = await login(page, request);

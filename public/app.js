@@ -506,7 +506,13 @@
     const preview = (item) => {
       if (category === 'pawn') return tokenSVG(item.id);
       if (category === 'dice') return `<span class="shop-dice-pair" style="--preview:${item.color};--preview-ink:${item.pips}" aria-hidden="true"><span class="shop-die">⚂</span><span class="shop-die">⚄</span></span>`;
-      if (category === 'plate') return `<span class="shop-nameplate" style="${plateStyle(item)}">${esc(user.name)}</span>`;
+      if (category === 'plate') {
+        const pawn = user.cosmetics?.equipped?.pawn || 'araba';
+        return `<div class="shop-plate-preview" ${plateAttributes(item)}>
+          ${chip({ icon: pawn, color: '#1d7cf2' })}
+          <div><strong>${esc(user.name)}</strong><span>${money(1500 * K)}</span></div>
+        </div>`;
+      }
       return `<span class="avatar" style="--frame-accent:${item.accent}">${esc(user.name.slice(0, 1).toLocaleUpperCase('tr-TR'))}</span>`;
     };
     function render() {
@@ -580,7 +586,10 @@
     el.scrollTop = 0;
     $('#shopTitle').focus({ preventScroll: true });
   }
-  const plateStyle = (item) => item ? `--plate-bg:${item.color};--plate-ink:${item.ink};--plate-accent:${item.accent}` : '';
+  const plateAttributes = (item, baseStyle = '') => {
+    if (!item) return baseStyle ? `style="${baseStyle}"` : '';
+    return `data-plate="${item.id}" style="${baseStyle}--plate-bg:${item.color};--plate-ink:${item.ink};--plate-accent:${item.accent}"`;
+  };
   $$('[data-shop]').forEach((b) => { b.onclick = openShop; });
   function renderDailyCard(u) {
     const today = u.dailyAvailable ? u.streak + 1 : u.streak;
@@ -844,7 +853,7 @@
     $('#lobbyCode').textContent = room.code;
     const mine = room.players.find((p) => p.id === session.pid);
     $('#lobbyPlayers').innerHTML = room.players.map((p) => `
-      <li class="${p.connected ? '' : 'off'}">${chip(p)}
+      <li class="${p.connected ? '' : 'off'}" ${plateAttributes(shopItem('plate', p.style?.plate))}>${chip(p)}
         <b>${esc(p.name)}</b>${p.id === session.pid ? ' <span class="muted">(sen)</span>' : ''}
         ${p.isBot ? '<span class="badge-s">BOT</span>' : (p.chips != null ? `<span class="muted small">${chips(p.chips)}</span>` : '')}
         ${p.id === room.hostId ? '<span class="crown">ODA SAHİBİ</span>' : ''}
@@ -1571,10 +1580,10 @@
       const owned = Object.entries(g.props).filter(([, pr]) => pr.owner === p.id).map(([i]) => +i).sort((a, b) => a - b);
       const mini = owned.map((i) => `<i style="background:${groupColor(sq(i))};${g.props[i].mortgaged ? 'opacity:.3' : ''}" title="${esc(sq(i).name)}"></i>`).join('');
       const shown = cashShown[p.id] === undefined ? p.cash : cashShown[p.id];
-      return `<li class="${g.turn === p.id ? 'turn' : ''} ${p.bankrupt ? 'dead' : ''}" data-pid="${p.id}" style="--c:${p.color}">
+      return `<li class="${g.turn === p.id ? 'turn' : ''} ${p.bankrupt ? 'dead' : ''}" data-pid="${p.id}" ${plateAttributes(shopItem('plate', p.style?.plate), `--c:${p.color};`)}>
         ${chip(p)}
         <div style="flex:1;min-width:0">
-          <div class="pname" title="${esc(p.name)}">${p.id === session.pid ? '<b style="color:var(--red)">●</b> ' : ''}<span class="pn shop-nameplate" style="${plateStyle(shopItem('plate', p.style?.plate))}">${esc(p.name)}</span>
+          <div class="pname" title="${esc(p.name)}">${p.id === session.pid ? '<b style="color:var(--red)">●</b> ' : ''}<span class="pn">${esc(p.name)}</span>
             ${p.inJail ? '<span class="badge-s jail">hapiste</span>' : ''}
             ${p.inDebt ? '<span class="badge-s debt">borçlu</span>' : ''}
             ${!p.connected && !p.bankrupt ? '<span class="badge-s off">çevrimdışı</span>' : ''}
