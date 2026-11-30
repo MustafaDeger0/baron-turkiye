@@ -34,7 +34,7 @@ class Game {
     this.startDelay = opts.startDelay || 0;
     this.botLevel = ['easy', 'normal', 'hard'].includes(opts.botLevel) ? opts.botLevel : 'normal';   // ekranda 3-2-1 geri sayımı için bekleme
     this.players = shuffle(players.map((p) => ({
-      id: p.id, name: p.name, color: p.color, token: p.token, isBot: !!p.isBot,
+      id: p.id, name: p.name, color: p.color, token: p.token, style: p.style || {}, isBot: !!p.isBot,
       cash: this.startMoney, pos: 0, inJail: false, jailTurns: 0, jailCards: [],
       bankrupt: false, connected: true, offlineSince: null, debtTo: null, debtSince: null,
     })));
@@ -163,6 +163,7 @@ class Game {
     if (p.cash < 0) return 'Önce borcunu kapatmalısın.';
     const a = this.forceDice ? this.forceDice[0] : die(), b = this.forceDice ? this.forceDice[1] : die(), sum = a + b, dbl = a === b;
     this.dice = [a, b];
+    this.diceSkin = p.style?.dice || null;
     this.rollId++;
     this.moves = [];
     this.rollLogSeq = this.logSeq;
@@ -285,7 +286,7 @@ class Game {
     if (sq.type === 'utility') {
       if (opts.utilityRoll) {
         const a = die(), b = die();
-        this.dice = [a, b]; this.rollId++;
+        this.dice = [a, b]; this.diceSkin = this.current().style?.dice || null; this.rollId++;
         this.addLog(`İdare kirası için zar: ${a} + ${b} → ×10`);
         return (a + b) * 10 * K;
       }
@@ -743,6 +744,7 @@ class Game {
       turn: this.current().id,
       phase: this.phase,
       dice: this.dice,
+      diceSkin: this.diceSkin || null,
       rollId: this.rollId,
       moves: this.moves,
       pot: this.pot,

@@ -12,6 +12,8 @@
   const sfx = (n) => { if (window.BaronAudio) window.BaronAudio.sfx(n); };
   const COLORS = ['#e63946', '#1d7cf2', '#2a9d8f', '#f4a261', '#9b5de5', '#ff4fa3'];
   const GROUP_ORDER = ['kahve', 'acikmavi', 'pembe', 'turuncu', 'kirmizi', 'sari', 'yesil', 'lacivert'];
+  const shopCatalog = window.BaronShopCatalog;
+  const shopItem = (category, id) => shopCatalog[category].find((item) => item.id === id);
 
   // ---------- para biçimi: çizgili B ----------
   const CUR = '<span class="cur">B</span>';
@@ -23,6 +25,8 @@
   // ---------- çizimler (emoji yerine SVG) ----------
   const svg = (inner, vb = '0 0 24 24') => `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${inner}</svg>`;
   const TOKENS = {
+    kale: '<span class="pawn-symbol" aria-hidden="true">♜</span>',
+    kristal: '<span class="pawn-symbol crystal-symbol" aria-hidden="true">◆</span>',
     araba: svg('<path fill="currentColor" d="M3.2 13.2 5 8.6C5.4 7.6 6.3 7 7.4 7h9.2c1.1 0 2 .6 2.4 1.6l1.8 4.6c.9.3 1.7 1.2 1.7 2.3V18h-2.2a2.6 2.6 0 0 1-5.1 0H8.8a2.6 2.6 0 0 1-5.1 0H1.5v-2.5c0-1.1.7-2 1.7-2.3Zm3-.5h11.6l-1.3-3.4a.9.9 0 0 0-.9-.6H8.4a.9.9 0 0 0-.9.6Z"/><circle cx="6.2" cy="18" r="1.6" fill="#fff"/><circle cx="17.8" cy="18" r="1.6" fill="#fff"/>'),
     sapka: svg('<path fill="currentColor" d="M7 3.5h10l-.6 10.5H7.6Z"/><path fill="#d7263d" d="M7.4 10.5h9.2l-.15 2.2H7.55Z"/><path fill="currentColor" d="M2 16c0-1.4 2.7-2.3 10-2.3s10 .9 10 2.3-3.3 3-10 3S2 17.4 2 16Z"/>'),
     gemi: svg('<path fill="currentColor" d="M3 14.5h18l-3 5H6Z"/><path fill="currentColor" d="M11.2 3v10.4H5.5Zm1.6 2.2 5.4 8.2h-5.4Z"/><path fill="#1d5fd0" d="M1.5 21c2 0 2-1 4-1s2 1 4 1 2-1 4-1 2 1 4 1 2-1 4-1v1.6c-2 0-2 .9-4 .9s-2-.9-4-.9-2 .9-4 .9-2-.9-4-.9-2 .9-4 .9Z"/>'),
@@ -253,7 +257,7 @@
     g.players.forEach((p) => V3.ensurePawn(p.id, p.token, p.color));
     BOARD.squares.forEach((s, i) => { const pr = g.props[i]; if (!pr) return; const o = pr.owner && playerById(pr.owner); V3.setProp(i, o ? o.color : null, s.type === 'prop' ? pr.houses : 0, pr.mortgaged); });
     styleOfPawns(g); layoutPawns(false);
-    if (g.rollId) V3.setDice(g.dice, false);
+    setDice(g.dice, false, g.diceSkin);
     const mv = g.moves && g.moves.length ? g.moves[g.moves.length - 1] : null;
     V3.landed(mv && g.phase !== 'gameover' ? mv.to : null);
   }
@@ -475,6 +479,9 @@
     $('#accountId').textContent = u.id;
     $('#ubName').textContent = u.name;
     $('#ubAvatar').textContent = u.name.slice(0, 1).toLocaleUpperCase('tr-TR');
+    const frame = shopItem('frame', u.cosmetics?.equipped?.frame);
+    if (frame) $('#ubAvatar').style.setProperty('--frame-accent', frame.accent);
+    else $('#ubAvatar').style.removeProperty('--frame-accent');
     $('#ubStats').textContent = `${u.games} oyun · ${u.wins} galibiyet${u.games ? ` · %${Math.round((u.wins / u.games) * 100)}` : ''}`;
     renderDailyCard(u);
     $('#ubChips').innerHTML = chips(u.chips);
@@ -483,6 +490,69 @@
     $('#mGiftDot').classList.toggle('hidden', !u.dailyAvailable);
     if (prev && prev.chips !== u.chips) { const el = $('#ubChips'); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
   }
+  function openShop() {
+    if (!user) return;
+    const categories = { pawn: 'Piyonlar', dice: 'Zarlar', plate: 'Tabelalar', frame: 'Çerçeveler' };
+    let category = 'pawn', pending = null, busy = false, message = '';
+    const preview = (item) => {
+      if (category === 'pawn') return tokenSVG(item.id);
+      if (category === 'dice') return `<span class="shop-die" style="--preview:${item.color};--preview-ink:${item.pips}">⚄</span>`;
+      if (category === 'plate') return `<span class="shop-nameplate" style="${plateStyle(item)}">${esc(user.name)}</span>`;
+      return `<span class="avatar" style="--frame-accent:${item.accent}">${esc(user.name.slice(0, 1).toLocaleUpperCase('tr-TR'))}</span>`;
+    };
+    openModal(function render(el) {
+      const { owned = [], equipped = {} } = user.cosmetics || {};
+      el.innerHTML = `<div class="shop">
+        <h3>Mağaza</h3>
+        <p class="shop-lead">Görünümünü çiplerle özelleştir. Piyon, zar ve tabela seçimlerin yeni masanda görünür.</p>
+        <div class="shop-wallet"><span>Çip bakiyen</span><strong>${chips(user.chips)}</strong></div>
+        <div class="shop-tabs" role="group" aria-label="Mağaza kategorileri">${Object.entries(categories).map(([id, label]) => `<button class="btn sm" data-shop-tab="${id}" aria-pressed="${category === id}">${label}</button>`).join('')}</div>
+        <div class="shop-grid">${shopCatalog[category].map((item) => {
+          const has = owned.includes(item.id), active = equipped[category] === item.id;
+          return `<article class="shop-item" data-product="${item.id}">
+            <div class="shop-preview">${preview(item)}</div>
+            <strong>${item.name}</strong>
+            <small>${has ? (active ? 'Kuşanıldı' : 'Koleksiyonunda') : chips(item.price) + ' çip'}</small>
+            ${pending === item.id ? `<div class="shop-confirm"><button class="btn sm primary" data-buy="${item.id}">Onayla</button><button class="btn sm" data-cancel-buy>Vazgeç</button></div>` :
+              has ? `<button class="btn sm" data-equip="${item.id}" ${active ? 'disabled' : ''}>${active ? 'Kuşanıldı' : 'Kuşan'}</button>` :
+              `<button class="btn sm primary" data-confirm-buy="${item.id}" ${user.chips < item.price ? 'disabled' : ''}>${user.chips < item.price ? 'Çip yetersiz' : 'Satın al'}</button>`}
+          </article>`;
+        }).join('')}</div>
+        <div class="shop-foot">
+          ${equipped[category] ? '<button class="btn sm ghost" data-equip="">Varsayılana dön</button>' : ''}
+          <span role="status">${esc(message)}</span>
+        </div>
+      </div>`;
+      const refresh = () => render(el);
+      const update = async (action, item) => {
+        if (busy) return;
+        busy = true;
+        const accountId = user.id;
+        const shop = el.querySelector('.shop');
+        $$('button', el).forEach((b) => { b.disabled = true; });
+        try {
+          const r = await api(`/api/shop/${action}`, { category, item });
+          if (user?.id !== accountId) return;
+          if (r.ok) setUser(r.user);
+          message = r.ok ? (action === 'buy' ? 'Ürün koleksiyonuna eklendi.' : 'Görünümün güncellendi.') : (r.error || 'İşlem tamamlanamadı.');
+        } catch {
+          message = 'Bağlantı kurulamadı. Tekrar dene.';
+        } finally {
+          pending = null;
+          busy = false;
+          if (user?.id === accountId && shop.isConnected && !$('#modal').classList.contains('hidden')) refresh();
+        }
+      };
+      $$('[data-shop-tab]', el).forEach((b) => { b.onclick = () => { category = b.dataset.shopTab; pending = null; message = ''; refresh(); }; });
+      $$('[data-confirm-buy]', el).forEach((b) => { b.onclick = () => { pending = b.dataset.confirmBuy; message = ''; refresh(); }; });
+      $$('[data-buy]', el).forEach((b) => { b.onclick = () => update('buy', b.dataset.buy); });
+      $$('[data-cancel-buy]', el).forEach((b) => { b.onclick = () => { pending = null; refresh(); }; });
+      $$('[data-equip]', el).forEach((b) => { b.onclick = () => update('equip', b.dataset.equip || null); });
+    });
+    modalRender = null;
+  }
+  const plateStyle = (item) => item ? `--plate-bg:${item.color};--plate-ink:${item.ink};--plate-accent:${item.accent}` : '';
+  $$('[data-shop]').forEach((b) => { b.onclick = openShop; });
   function renderDailyCard(u) {
     const today = u.dailyAvailable ? u.streak + 1 : u.streak;
     $('#dailyStrip').innerHTML = u.dailyRewards.map((r, k) => {
@@ -640,7 +710,9 @@
   const look = { icon: store.get('baron_icon') || 'araba', color: store.get('baron_color') || '#e63946' };
   function renderLookPick() {
     const tp = $('#botTokPick'), cp = $('#botColPick'); if (!tp) return;
-    tp.innerHTML = Object.keys(TOKEN_NAMES).map((k) => `<button type="button" class="${k === look.icon ? 'sel' : ''}" data-k="${k}" style="--c:${look.color}" title="${TOKEN_NAMES[k]}">${TOKENS[k]}<small>${TOKEN_NAMES[k]}</small></button>`).join('');
+    const equipped = shopItem('pawn', user?.cosmetics?.equipped?.pawn);
+    const names = equipped ? { ...TOKEN_NAMES, [equipped.id]: equipped.name } : TOKEN_NAMES;
+    tp.innerHTML = Object.keys(names).map((k) => `<button type="button" class="${k === look.icon ? 'sel' : ''}" data-k="${k}" style="--c:${look.color}" title="${names[k]}">${TOKENS[k]}<small>${names[k]}</small></button>`).join('');
     cp.innerHTML = PICK_COLORS.map((c) => `<button type="button" class="${c === look.color ? 'sel' : ''}" data-c="${c}" style="--c:${c}" aria-label="renk"></button>`).join('');
     $$('button', tp).forEach((b) => { b.onclick = () => { look.icon = b.dataset.k; store.set('baron_icon', look.icon); renderLookPick(); }; });
     $$('button', cp).forEach((b) => { b.onclick = () => { look.color = b.dataset.c; store.set('baron_color', look.color); renderLookPick(); }; });
@@ -666,7 +738,12 @@
   const toggleForm = (id) => openFormModal(id, id === '#botsForm' ? 'Botlarla Oyna' : 'Oda Kur');
   $('#quickBtn').onclick = () => socket.emit('room:quick', {}, handle);
   $('#showCreateBtn').onclick = () => toggleForm('#createForm');
-  $('#showBotsBtn').onclick = () => { renderLookPick(); toggleForm('#botsForm'); };
+  $('#showBotsBtn').onclick = () => {
+    const saved = store.get('baron_icon');
+    look.icon = user?.cosmetics?.equipped?.pawn || (Object.hasOwn(TOKEN_NAMES, saved) ? saved : 'araba');
+    renderLookPick();
+    toggleForm('#botsForm');
+  };
   $('#botsForm').onsubmit = (e) => { e.preventDefault(); socket.emit('room:bots', { bots: opt.bots, roundLimit: opt.botRounds, startMoney: 1500 * K, icon: look.icon, color: look.color, level: LEVEL_KEYS[opt.botLevel] }, handle); };
   $('#createForm').onsubmit = (e) => {
     e.preventDefault();
@@ -746,7 +823,9 @@
       </li>`).join('') + Array.from({ length: room.maxPlayers - room.players.length }, () => '<li class="muted">Boş koltuk…</li>').join('');
     const takenI = new Set(room.players.filter((p) => p !== mine).map((p) => p.icon));
     const takenC = new Set(room.players.filter((p) => p !== mine).map((p) => p.color));
-    $('#iconPicker').innerHTML = Object.keys(TOKENS).map((i) => `<button class="chip ${mine && mine.icon === i ? 'sel' : ''} ${takenI.has(i) ? 'taken' : ''}" data-icon="${i}" title="${i}">${TOKENS[i]}</button>`).join('');
+    const equipped = shopItem('pawn', mine?.style?.pawn);
+    const names = equipped ? { ...TOKEN_NAMES, [equipped.id]: equipped.name } : TOKEN_NAMES;
+    $('#iconPicker').innerHTML = Object.keys(names).map((i) => `<button class="chip ${mine && mine.icon === i ? 'sel' : ''} ${takenI.has(i) ? 'taken' : ''}" data-icon="${i}" title="${names[i]}">${TOKENS[i]}</button>`).join('');
     $('#colorPicker').innerHTML = COLORS.map((c) => `<button class="chip ${mine && mine.color === c ? 'sel' : ''} ${takenC.has(c) ? 'taken' : ''}" data-color="${c}" style="background:${c}"></button>`).join('');
     $$('[data-rmbot]').forEach((b) => { b.onclick = () => socket.emit('lobby:bot', { id: b.dataset.rmbot }, handle); });
     $$('[data-icon]').forEach((b) => { b.onclick = () => socket.emit('lobby:token', { icon: b.dataset.icon }); });
@@ -1136,11 +1215,19 @@
   function cubeHTML() {
     return `<div class="cube">${[1, 2, 3, 4, 5, 6].map((n) => `<div class="face f${n}">${Array.from({ length: 9 }, (_, i) => `<i class="${PIPS[n].includes(i) ? 'on' : ''}"></i>`).join('')}</div>`).join('')}</div>`;
   }
-  function setDice([a, b], roll) {
-    if (V3) V3.setDice([a, b], roll, DICE_MS || 1000);
+  function setDice([a, b], roll, skin) {
+    const item = shopItem('dice', skin);
+    if (V3) V3.setDice([a, b], roll, DICE_MS || 1000, item);
     [a, b].forEach((n, i) => {
       const die = $(`#die${i + 1}`), cube = $('.cube', die);
       if (!cube) return;
+      if (item) {
+        die.style.setProperty('--die-color', item.color);
+        die.style.setProperty('--die-pips', item.pips);
+      } else {
+        die.style.removeProperty('--die-color');
+        die.style.removeProperty('--die-pips');
+      }
       if (roll) {
         spin[i][0] += 720 + 360 * Math.floor(Math.random() * 2);
         spin[i][1] += 720 + 360 * Math.floor(Math.random() * 2);
@@ -1398,7 +1485,7 @@
     const stop = hasMoves ? cardStopIndex(g.moves, g, prev) : -1;
     const moveT = hasMoves ? PREVIEW_MS + movesDuration(g.moves, stop) : 0;
     if (animate) sfx('dice');
-    setDice(g.dice, animate);
+    setDice(g.dice, animate, g.diceSkin);
     if (animate && g.dice[0] === g.dice[1]) after(diceT - 150, () => burst('ÇİFT!', '50%', '28%'));
     const ds = $('#diceSum');
     if (g.rollId) { after(animate ? diceT - 250 : 0, () => { ds.textContent = `= ${g.dice[0] + g.dice[1]}`; ds.classList.remove('hidden', 'pop'); void ds.offsetWidth; if (animate) ds.classList.add('pop'); }); }
@@ -1458,7 +1545,7 @@
       return `<li class="${g.turn === p.id ? 'turn' : ''} ${p.bankrupt ? 'dead' : ''}" data-pid="${p.id}" style="--c:${p.color}">
         ${chip(p)}
         <div style="flex:1;min-width:0">
-          <div class="pname" title="${esc(p.name)}">${p.id === session.pid ? '<b style="color:var(--red)">●</b> ' : ''}<span class="pn">${esc(p.name)}</span>
+          <div class="pname" title="${esc(p.name)}">${p.id === session.pid ? '<b style="color:var(--red)">●</b> ' : ''}<span class="pn shop-nameplate" style="${plateStyle(shopItem('plate', p.style?.plate))}">${esc(p.name)}</span>
             ${p.inJail ? '<span class="badge-s jail">hapiste</span>' : ''}
             ${p.inDebt ? '<span class="badge-s debt">borçlu</span>' : ''}
             ${!p.connected && !p.bankrupt ? '<span class="badge-s off">çevrimdışı</span>' : ''}

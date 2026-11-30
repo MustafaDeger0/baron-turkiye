@@ -1,0 +1,26 @@
+.shop { color: var(--ink); }
+.shop-lead { margin: 0 24px 14px 0; color: var(--muted); font-size: 14px; }
+.shop-wallet { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border: 1px solid #ead7a3; background: #fff3d5; border-radius: 10px; }
+.shop-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 10px; }
+.shop-tabs [aria-pressed="true"] { background: #173747; color: #fff; }
+.shop-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.shop-item { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid #e4dcc4; border-radius: 12px; background: #fff; min-width: 0; }
+.shop-item small { color: var(--muted); }
+.shop-preview { display: grid; place-items: center; min-height: 78px; overflow: hidden; border-radius: 8px; background: radial-gradient(ellipse at top, #31596c, #142d3a); color: #fff0c5; }
+.shop-preview .pawn-symbol { font-size: 49px; }
+.pawn-symbol { display: inline-grid; place-items: center; line-height: 1; font-size: 1.25em; }
+.crystal-symbol { color: #63d7e8; text-shadow: 0 1px #18434f; }
+.shop-die { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 9px; background: var(--preview); color: var(--preview-ink); font-size: 37px; line-height: 1; box-shadow: 0 4px 0 #0005; }
+.shop-nameplate[style*="--plate-bg"] { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; white-space: nowrap; padding: 1px 6px; border: 1px solid var(--plate-accent); border-radius: 5px; background: var(--plate-bg); color: var(--plate-ink); text-shadow: none; }
+.shop-preview .shop-nameplate { max-width: 92%; padding: 4px 10px; font-weight: 700; }
+.avatar[style*="--frame-accent"] { box-shadow: 0 0 0 2px #fff8e8, 0 0 0 5px var(--frame-accent); }
+.shop-confirm { display: flex; flex-wrap: wrap; gap: 5px; }
+.shop-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 1.5em; margin-top: 10px; font-size: 13px; }
+.die[style*="--die-color"] .face { background: var(--die-color); }
+.die[style*="--die-pips"] .face i { background: var(--die-pips); }
+.p-chips { gap: 8px; flex-wrap: wrap; }
+.p-chips [data-shop] { margin-left: auto; }
+@media (max-width: 420px) {
+  .shop-tabs .btn { padding-inline: 7px; }
+  .m-topbar { gap: 5px; }
+}

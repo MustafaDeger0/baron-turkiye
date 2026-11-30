@@ -99,7 +99,28 @@ function rocket(color) {
   return g;
 }
 
-const MAKERS = { araba: car, sapka: hat, gemi: ship, cay: teaGlass, nazar: evilEye, ucak: plane, tac: crown, roket: rocket };
+function tower(color) {
+  const g = new THREE.Group();
+  const stone = std('#a4acb8'), trim = std(color);
+  add(g, new THREE.CylinderGeometry(0.24, 0.28, 0.1, 12), trim, 0, 0.05, 0);
+  add(g, new THREE.CylinderGeometry(0.18, 0.21, 0.35, 12), stone, 0, 0.26, 0);
+  add(g, new THREE.CylinderGeometry(0.24, 0.19, 0.1, 12), stone, 0, 0.47, 0);
+  for (let i = 0; i < 6; i++) {
+    const a = i * Math.PI / 3;
+    add(g, new THREE.BoxGeometry(0.1, 0.1, 0.09), stone, 0.19 * Math.cos(a), 0.56, 0.19 * Math.sin(a), 0, -a, 0);
+  }
+  return g;
+}
+function crystal(color) {
+  const g = new THREE.Group();
+  const gem = std(color, { roughness: 0.24, metalness: 0.3, flatShading: true });
+  add(g, new THREE.CylinderGeometry(0.22, 0.25, 0.09, 8), std('#343c55'), 0, 0.045, 0);
+  const jewel = add(g, new THREE.OctahedronGeometry(0.24), gem, 0, 0.35, 0);
+  jewel.scale.set(0.9, 1.2, 0.9);
+  return g;
+}
+
+const MAKERS = { araba: car, sapka: hat, gemi: ship, cay: teaGlass, nazar: evilEye, ucak: plane, tac: crown, roket: rocket, kale: tower, kristal: crystal };
 export function makeToken(token, color) {
   const g = (MAKERS[token] || car)(color);
   g.scale.setScalar(1.15);

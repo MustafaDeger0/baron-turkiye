@@ -21,6 +21,7 @@ function publicUser(u) {
     dailyAvailable: u.last_daily !== today,
     nextDaily: dailyReward(u.last_daily === today ? u.streak + 1 : nextStreak),
     dailyRewards: DAILY_REWARDS,
+    cosmetics: u.cosmetics || {},
   };
 }
 
@@ -70,6 +71,7 @@ function pgStore(url) {
       await pool.query('CREATE TABLE IF NOT EXISTS game_world (id INTEGER PRIMARY KEY CHECK (id = 1), payload JSONB NOT NULL)');
       await pool.query('ALTER TABLE game_world ADD COLUMN IF NOT EXISTS revision BIGINT NOT NULL DEFAULT 0');
       await pool.query('CREATE TABLE IF NOT EXISTS chip_ledger (operation_key TEXT PRIMARY KEY, entries JSONB NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())');
+      await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS cosmetics JSONB NOT NULL DEFAULT '{}'::jsonb");
       await pool.query(`CREATE TABLE IF NOT EXISTS reports (
         id SERIAL PRIMARY KEY, reporter_id INTEGER, target_id INTEGER, target_name TEXT, room TEXT,
         reason TEXT, messages TEXT, status TEXT NOT NULL DEFAULT 'open', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
@@ -121,6 +123,18 @@ function pgStore(url) {
     consumeReset: (hash, now, passHash, key) => one('UPDATE users SET pass_hash = $3, session_key = $4, reset_hash = NULL, reset_expires = NULL WHERE reset_hash = $1 AND reset_expires > $2 RETURNING *', [hash, now, passHash, key]),
     debit: (id, amt) => one('UPDATE users SET chips = chips - $2 WHERE id = $1 AND chips >= $2 RETURNING *', [id, amt]),
     credit: (id, amt) => one('UPDATE users SET chips = chips + $2 WHERE id = $1 RETURNING *', [id, amt]),
+    buyCosmetic: (id, session, item, price) => one(
+      `UPDATE users SET chips = chips - $4,
+         cosmetics = cosmetics || jsonb_build_object('owned', COALESCE(cosmetics->'owned', '[]'::jsonb) || jsonb_build_array($3::text))
+       WHERE id = $1 AND session_key = $2 AND chips >= $4
+         AND NOT (COALESCE(cosmetics->'owned', '[]'::jsonb) ? $3::text)
+       RETURNING *`, [id, session, item, price]),
+    equipCosmetic: (id, session, category, item) => one(
+      `UPDATE users SET cosmetics = cosmetics || jsonb_build_object('equipped',
+         COALESCE(cosmetics->'equipped', '{}'::jsonb) || jsonb_build_object($3::text, $4::text))
+       WHERE id = $1 AND session_key = $2
+         AND ($4::text IS NULL OR COALESCE(cosmetics->'owned', '[]'::jsonb) ? $4::text)
+       RETURNING *`, [id, session, category, item]),
     addStats: (id, games, wins) => one('UPDATE users SET games = games + $2, wins = wins + $3 WHERE id = $1 RETURNING *', [id, games, wins]),
     async claimDaily(id) {
       const today = dayStr(), yesterday = dayStr(Date.now() - 864e5);
@@ -168,6 +182,15 @@ function jsonStore(file) {
   };
   const find = (pred) => Object.values(data.users).find(pred) || null;
   const upd = (id, fn) => { const u = data.users[id]; if (!u) return null; fn(u); save(); return { ...u }; };
+  const updateCosmetics = (id, session, update) => {
+    const user = data.users[id];
+    if (!user || user.session_key !== session) return null;
+    const next = update(user);
+    if (!next) return null;
+    data.users[id] = next;
+    try { save(); } catch (error) { data.users[id] = user; throw error; }
+    return { ...next };
+  };
   return {
     kind: 'json',
     async init() {
@@ -215,6 +238,17 @@ function jsonStore(file) {
     },
     debit: async (id, amt) => (data.users[id] && data.users[id].chips >= amt ? upd(id, (u) => { u.chips -= amt; }) : null),
     credit: async (id, amt) => upd(id, (u) => { u.chips += amt; }),
+    buyCosmetic: async (id, session, item, price) => updateCosmetics(id, session, (u) => {
+      const cosmetics = u.cosmetics || {};
+      const owned = cosmetics.owned || [];
+      if (u.chips < price || owned.includes(item)) return null;
+      return { ...u, chips: u.chips - price, cosmetics: { ...cosmetics, owned: [...owned, item] } };
+    }),
+    equipCosmetic: async (id, session, category, item) => updateCosmetics(id, session, (u) => {
+      const cosmetics = u.cosmetics || {};
+      if (item !== null && !cosmetics.owned?.includes(item)) return null;
+      return { ...u, cosmetics: { ...cosmetics, equipped: { ...cosmetics.equipped, [category]: item } } };
+    }),
     addStats: async (id, games, wins) => upd(id, (u) => { u.games += games; u.wins += wins; }),
     async claimDaily(id) {
       const u = data.users[id];

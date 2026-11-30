@@ -41,6 +41,15 @@ async function check(url) {
       assert.equal((await db.byId(a.id)).chips, 1250, 'eski sunucunun işlemi ve kaydı geri alınır');
       await stale.close();
     }
+    assert.equal(await db.equipCosmetic(a.id, 'new-key', 'pawn', 'kale'), null);
+    const purchases = await Promise.all([db.buyCosmetic(a.id, 'new-key', 'kale', 650), db.buyCosmetic(a.id, 'new-key', 'kale', 650)]);
+    assert.equal(purchases.filter(Boolean).length, 1, 'çift satın alma tek kez ücretlenir');
+    assert.equal(await db.buyCosmetic(a.id, 'new-key', 'kristal', 950), null);
+    assert.equal(await db.equipCosmetic(a.id, 'old-key', 'pawn', 'kale'), null);
+    await db.equipCosmetic(a.id, 'new-key', 'pawn', 'kale');
+    const savedAccount = await db.byId(a.id);
+    assert.equal(savedAccount.chips, 600);
+    assert.deepEqual(savedAccount.cosmetics, { owned: ['kale'], equipped: { pawn: 'kale' } });
     const game = new Game([{ id: 'a', name: 'Ali' }, { id: 'b', name: 'Veli' }]);
     const rooms = new Map([['ABCDE', { code: 'ABCDE', players: [], game }]]);
     const saved = JSON.parse(JSON.stringify(snapshot(rooms))), recovered = new Map();

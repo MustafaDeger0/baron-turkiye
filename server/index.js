@@ -9,6 +9,7 @@ const tl = (n) => `B${Number(n).toLocaleString('tr-TR')}`;
 const { SQUARES, GROUPS, K } = require('./board');
 const { BOT_NAMES, driveBots } = require('./bots');
 const { createStore, publicUser } = require('./db');
+const shopCatalog = require('../public/shop-catalog');
 const auth = require('./auth');
 const { snapshot, restore } = require('./persistence');
 const { installAccountRoutes } = require('./accounts');
@@ -111,6 +112,30 @@ app.get('/api/leaderboard', wrap(async (_req, res) => {
 
 const pushUser = (u) => { if (u) io.to(`u:${u.id}`).emit('me', publicUser(u)); };
 
+app.post('/api/shop/buy', wrap(async (req, res) => {
+  const u = await userFromReq(req);
+  if (!u) return res.status(401).json({ error: 'Oturum geçersiz.' });
+  const item = Object.values(shopCatalog).flat().find((entry) => entry.id === req.body?.item);
+  if (!item) return res.status(400).json({ error: 'Bu ürün mağazada yok.' });
+  const updated = await db.buyCosmetic(u.id, u.session_key, item.id, item.price);
+  if (!updated) return res.status(409).json({ error: 'Bu ürüne zaten sahipsin, bakiyen yetersiz veya oturumun sona erdi.' });
+  pushUser(updated);
+  res.json({ user: publicUser(updated) });
+}));
+
+app.post('/api/shop/equip', wrap(async (req, res) => {
+  const u = await userFromReq(req);
+  if (!u) return res.status(401).json({ error: 'Oturum geçersiz.' });
+  const { category, item } = req.body || {};
+  if (!Object.hasOwn(shopCatalog, category) || (item !== null && !shopCatalog[category].some((entry) => entry.id === item))) {
+    return res.status(400).json({ error: 'Bu görünüm seçilemez.' });
+  }
+  const updated = await db.equipCosmetic(u.id, u.session_key, category, item);
+  if (!updated) return res.status(409).json({ error: 'Bu görünüme sahip değilsin veya oturumun sona erdi.' });
+  pushUser(updated);
+  res.json({ user: publicUser(updated) });
+}));
+
 // ---------- odalar ----------
 /** @type {Map<string, any>} */
 const rooms = new Map();
@@ -204,6 +229,12 @@ function pickLook(room) {
 }
 function addPlayer(room, user) {
   const p = { id: rid(4), userId: user.id, name: user.display, chips: user.chips, ...pickLook(room), connected: true, socketId: null, leaveTimer: null, isBot: false };
+  p.style = {};
+  for (const [category, items] of Object.entries(shopCatalog)) {
+    const id = user.cosmetics?.equipped?.[category];
+    if (user.cosmetics?.owned?.includes(id) && items.some((item) => item.id === id)) p.style[category] = id;
+  }
+  if (p.style.pawn && !room.players.some((player) => player.icon === p.style.pawn)) p.icon = p.style.pawn;
   room.players.push(p);
   if (!room.hostId) room.hostId = p.id;
   sysChat(room, `${p.name} odaya katıldı.`);
@@ -258,7 +289,7 @@ async function startGame(room) {
     }
     room.status = 'playing';
     room.autoStartAt = null;
-    room.game = new Game(room.players.map((p) => ({ id: p.id, name: p.name, color: p.color, token: p.icon, isBot: p.isBot })),
+    room.game = new Game(room.players.map((p) => ({ id: p.id, name: p.name, color: p.color, token: p.icon, style: p.style, isBot: p.isBot })),
       { startMoney: room.startMoney, roundLimit: room.roundLimit, startDelay: 3600, botLevel: room.botLevel });
     room.players.forEach((p) => { if (!p.connected) room.game.setConnected(p.id, false); });
     sysChat(room, room.pot ? `Oyun başladı! Masadaki ödül: ${room.pot} çip.` : 'Oyun başladı, bol şans!');
@@ -320,7 +351,7 @@ function publicRoom(room) {
     maxPlayers: room.maxPlayers, startMoney: room.startMoney, stake: room.stake, pot: room.pot, roundLimit: room.roundLimit,
     hostId: room.hostId, status: room.status, result: room.result, botLevel: room.botLevel || 'normal',
     autoStartAt: room.autoStartAt, serverNow: Date.now(),
-    players: room.players.map(({ id, name, icon, color, connected, isBot, chips }) => ({ id, name, icon, color, connected, isBot, chips })),
+    players: room.players.map(({ id, name, icon, color, connected, isBot, chips, style }) => ({ id, name, icon, color, connected, isBot, chips, style })),
     chat: room.chat,
     game: room.game ? room.game.toJSON() : null,
   };
@@ -458,7 +489,7 @@ io.on('connection', (socket) => {
     const room = createRoom({ roomName: `Botlarla Oyun (${{ easy: 'Kolay', normal: 'Normal', hard: 'Zor' }[level]})`, isPublic: false, maxPlayers: n + 1, startMoney: opts.startMoney, roundLimit: opts.roundLimit, botGame: true });
     room.botLevel = level; room.botOpts = { bots: n, roundLimit: opts.roundLimit, startMoney: opts.startMoney, level };
     const p = addPlayer(room, u);
-    if (ICONS.includes(opts.icon)) p.icon = opts.icon;          // oyuncunun seçtiği karakter ve renk
+    if (opts.icon && (ICONS.includes(opts.icon) || opts.icon === p.style.pawn)) p.icon = opts.icon;
     if (COLORS.includes(opts.color)) p.color = opts.color;
     for (let i = 0; i < n; i++) addBot(room);
     attach(room, p);
@@ -540,7 +571,7 @@ io.on('connection', (socket) => {
   socket.on('lobby:token', guard(({ icon, color } = {}) => {
     const { room, me } = ctx();
     if (!room || !me || room.status !== 'lobby') return;
-    if (ICONS.includes(icon) && !room.players.some((p) => p !== me && p.icon === icon)) me.icon = icon;
+    if (icon && (ICONS.includes(icon) || icon === me.style?.pawn) && !room.players.some((p) => p !== me && p.icon === icon)) me.icon = icon;
     if (COLORS.includes(color) && !room.players.some((p) => p !== me && p.color === color)) me.color = color;
     broadcast(room);
   }));

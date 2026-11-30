@@ -227,9 +227,11 @@ function landmark(kind) {
   return grp;
 }
 // ---------------------------------------------------------------- zarlar
-function pipTex(n) {
+function pipTex(n, skin) {
   const c2 = document.createElement('canvas'); c2.width = c2.height = 128; const d = c2.getContext('2d');
-  d.fillStyle = '#c8102e'; d.fillRect(0, 0, 128, 128); d.fillStyle = '#fff';
+  d.fillStyle = skin?.color || '#c8102e';
+  d.fillRect(0, 0, 128, 128);
+  d.fillStyle = skin?.pips || '#fff';
   ({ 1: [[64, 64]], 2: [[36, 36], [92, 92]], 3: [[34, 34], [64, 64], [94, 94]], 4: [[36, 36], [92, 36], [36, 92], [92, 92]], 5: [[34, 34], [94, 34], [64, 64], [34, 94], [94, 94]], 6: [[36, 30], [92, 30], [36, 64], [92, 64], [36, 98], [92, 98]] })[n]
     .forEach(([x, y]) => { d.beginPath(); d.arc(x, y, 11, 0, 7); d.fill(); });
   const t = new THREE.CanvasTexture(c2); t.colorSpace = THREE.SRGBColorSpace; return t;
@@ -563,7 +565,15 @@ export async function createView(canvas, { squares, groups, ART, ICON, onPick, q
   // ---------- zarlar ----------
   const dieMats = FACE.map((n) => new THREE.MeshStandardMaterial({ map: pipTex(n), roughness: 0.35 }));
   const dice = [0, 1].map((k) => { const m = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.62, 0.62, 4, 0.09), dieMats); m.castShadow = true; m.position.set(k ? 0.45 : -0.45, 0.31, k ? -0.2 : 0.2); m.quaternion.copy(dieQuat(k ? 5 : 3, 0.3)); scene.add(m); return m; });
-  function setDice(vals, roll, ms = 1000) {
+  let activeDiceSkin;
+  function setDice(vals, roll, ms = 1000, skin) {
+    if (skin !== activeDiceSkin) {
+      activeDiceSkin = skin;
+      dieMats.forEach((mat, i) => {
+        mat.map.dispose();
+        mat.map = pipTex(FACE[i], skin);
+      });
+    }
     dice.forEach((d, k) => {
       const endQ = dieQuat(vals[k], Math.PI / 4 + (Math.random() - 0.5) * 0.6);
       if (!roll) { d.quaternion.copy(endQ); return; }

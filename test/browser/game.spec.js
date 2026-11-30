@@ -29,6 +29,39 @@ test('2D tahta, tapu ve oyun kontrolleri kullanılabilir', async ({ page, reques
   expect(errors).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('2d-board.png'), animations: 'disabled', timeout: 15000 });
 });
+test('mağazadan alınan görünüm yenilemeden sonra masada kullanılır', async ({ page, request }) => {
+  const account = await login(page, request);
+  const shop = () => page.locator('[data-shop]:visible').click();
+  await shop();
+  await page.locator('[data-confirm-buy="kale"]').click();
+  await page.locator('[data-buy="kale"]').click();
+  await expect(page.locator('.shop-wallet')).toContainText('350');
+  await page.locator('[data-equip="kale"]').click();
+  await expect(page.locator('[data-equip="kale"]')).toBeDisabled();
+  await page.locator('[data-shop-tab="plate"]').click();
+  await page.locator('[data-confirm-buy="mermer"]').click();
+  await page.locator('[data-buy="mermer"]').click();
+  await expect(page.locator('.shop-wallet')).toContainText('50');
+  await page.locator('[data-equip="mermer"]').click();
+  await expect(page.locator('[data-equip="mermer"]')).toBeDisabled();
+  await page.reload();
+  await expect(page.locator('#home')).toBeVisible();
+  await bots(page);
+  const card = page.locator('#playerList li').filter({ hasText: account.user.name });
+  await expect(card.locator('.token-chip')).toContainText('♜');
+  await expect(card.locator('.shop-nameplate')).toHaveCSS('background-color', 'rgb(249, 237, 209)');
+});
+test('mağazadan kuşanılan zar yalnızca oyuncu zar attığında görünür', async ({ page, request }) => {
+  const account = await login(page, request);
+  const headers = { Authorization: `Bearer ${account.token}` };
+  expect((await request.post('/api/shop/buy', { headers, data: { item: 'lagun' } })).ok()).toBe(true);
+  expect((await request.post('/api/shop/equip', { headers, data: { category: 'dice', item: 'lagun' } })).ok()).toBe(true);
+  await bots(page);
+  const dieFace = page.locator('#die1 .face').first();
+  await expect(dieFace).not.toHaveCSS('background-color', 'rgb(8, 123, 120)');
+  await page.getByRole('button', { name: 'Zar At', exact: true }).click();
+  await expect(dieFace).toHaveCSS('background-color', 'rgb(8, 123, 120)');
+});
 test('3D dosyası yüklenemeyince otomatik 2D tahtaya geçilir', async ({ page, request }) => {
   await page.route('**/3d/view.js', (route) => route.abort());
   await login(page, request, 'low'); await bots(page);
