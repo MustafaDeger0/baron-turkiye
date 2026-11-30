@@ -36,17 +36,18 @@
       { id: 'kizil', name: 'Kızıl Tabela', price: 775, color: '#6f2338', ink: '#fff2e8', accent: '#ed9dac' },
       { id: 'altinyaldiz', name: 'Altın Yaldız Tabela', price: 1000, color: '#30261c', ink: '#ffe5a0', accent: '#dba94b' },
     ],
+    // Önceden alınmış çerçeveler aynı kategori ve ürün kimliğiyle avatara dönüşür.
     frame: [
-      { id: 'bakir', name: 'Bakır Çerçeve', price: 250, accent: '#d39865' },
-      { id: 'nane', name: 'Nane Çerçeve', price: 400, accent: '#63d8b4' },
-      { id: 'gok', name: 'Gök Çerçeve', price: 175, accent: '#88c9ff' },
-      { id: 'gul', name: 'Gül Çerçeve', price: 225, accent: '#ee9bb5' },
-      { id: 'safir', name: 'Safir Çerçeve', price: 325, accent: '#608cf8' },
-      { id: 'zeytin', name: 'Zeytin Çerçeve', price: 375, accent: '#9cab63' },
-      { id: 'gumus', name: 'Gümüş Çerçeve', price: 450, accent: '#bdcad4' },
-      { id: 'ametist', name: 'Ametist Çerçeve', price: 525, accent: '#c694ff' },
-      { id: 'gunes', name: 'Güneş Çerçeve', price: 675, accent: '#ffc867' },
-      { id: 'inci', name: 'İnci Çerçeve', price: 850, accent: '#eee1ef' },
+      { id: 'bakir', name: 'Bakır Tilki', price: 250, symbol: '🦊', color: '#78392d', accent: '#ef9563' },
+      { id: 'nane', name: 'Nane Kurbağa', price: 400, symbol: '🐸', color: '#215845', accent: '#89e2a8' },
+      { id: 'gok', name: 'Gök Balina', price: 175, symbol: '🐳', color: '#255584', accent: '#85cbef' },
+      { id: 'gul', name: 'Gül Tavşanı', price: 225, symbol: '🐰', color: '#8d426c', accent: '#fab7d2' },
+      { id: 'safir', name: 'Safir Robot', price: 325, symbol: '🤖', color: '#303870', accent: '#8cacff' },
+      { id: 'zeytin', name: 'Zeytin Kaplumbağa', price: 375, symbol: '🐢', color: '#354d2f', accent: '#c1c56c' },
+      { id: 'gumus', name: 'Gümüş Kurt', price: 450, symbol: '🐺', color: '#3e4a61', accent: '#b9cad7' },
+      { id: 'ametist', name: 'Ametist Ahtapot', price: 525, symbol: '🐙', color: '#563b8a', accent: '#c099f1' },
+      { id: 'gunes', name: 'Güneş Aslanı', price: 675, symbol: '🦁', color: '#95501f', accent: '#ffd06b' },
+      { id: 'inci', name: 'İnci Baykuşu', price: 850, symbol: '🦉', color: '#67557e', accent: '#e1c9ee' },
     ],
   };
   if (typeof module === 'object' && module.exports) module.exports = catalog;

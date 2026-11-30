@@ -64,7 +64,24 @@
 .shop-plate-preview > div { min-width: 0; }
 .shop-plate-preview strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .shop-plate-preview > div > span { display: block; font-size: 11px; font-weight: 700; }
-.avatar[style*="--frame-accent"] { box-shadow: 0 0 0 2px #fff8e8, 0 0 0 5px var(--frame-accent); }
+.profile-portrait {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  background: radial-gradient(circle at 28% 24%, var(--avatar-light), var(--avatar-bg) 78%);
+}
+.profile-portrait > span { font-size: 1.35em; line-height: 1; filter: drop-shadow(0 2px 2px #0005); }
+.shop-preview .profile-portrait {
+  width: clamp(68px, 8vw, 104px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-size: clamp(36px, 5vw, 53px);
+  box-shadow: 0 5px 12px #0b192a88, inset 0 1px 1px #ffffff70;
+}
 .shop-confirm { display: flex; flex-wrap: wrap; gap: 5px; }
 .die[style*="--die-color"] .face { background: var(--die-color); }
 .die[style*="--die-pips"] .face i { background: var(--die-pips); }

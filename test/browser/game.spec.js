@@ -66,6 +66,25 @@ test('mağazadan alınan görünüm yenilemeden sonra masada kullanılır', asyn
   await expect(card).toHaveCSS('background-color', 'rgb(249, 237, 209)');
   await expect(card.locator('.cash')).toHaveCSS('color', 'rgb(59, 42, 20)');
 });
+test('eski çerçeve kaydı profil avatarı olarak kullanılabilir', async ({ page, request }) => {
+  const account = await login(page, request);
+  const headers = { Authorization: `Bearer ${account.token}` };
+  expect((await request.post('/api/shop/buy', { headers, data: { item: 'bakir' } })).ok()).toBe(true);
+  expect((await request.post('/api/shop/equip', { headers, data: { category: 'frame', item: 'bakir' } })).ok()).toBe(true);
+  await page.reload();
+  await expect(page.locator('#home')).toBeVisible();
+  const menu = page.locator('#homeMenuBtn');
+  if (await menu.isVisible()) await menu.click();
+  await expect(page.locator('#ubAvatar').getByRole('img', { name: 'Bakır Tilki' })).toBeVisible();
+  if (await menu.isVisible() && await page.locator('#homeMenuClose').isVisible()) await page.locator('#homeMenuClose').click();
+  await page.locator('[data-shop]:visible').first().click();
+  await page.getByRole('button', { name: /Avatarlar/ }).click();
+  await expect(page.locator('[data-equip="bakir"]')).toBeDisabled();
+  await expect(page.locator('.shop-wallet')).toContainText('750');
+  await page.getByRole('button', { name: 'Varsayılana dön' }).click();
+  await page.locator('.shop-back').click();
+  await expect(page.locator('#ubAvatar')).toHaveText(account.user.name[0].toUpperCase());
+});
 test('mağazadan kuşanılan zar yalnızca oyuncu zar attığında görünür', async ({ page, request }) => {
   const account = await login(page, request);
   const headers = { Authorization: `Bearer ${account.token}` };

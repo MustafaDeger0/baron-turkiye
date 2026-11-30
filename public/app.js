@@ -485,10 +485,9 @@
     user = u;
     $('#accountId').textContent = u.id;
     $('#ubName').textContent = u.name;
-    $('#ubAvatar').textContent = u.name.slice(0, 1).toLocaleUpperCase('tr-TR');
-    const frame = shopItem('frame', u.cosmetics?.equipped?.frame);
-    if (frame) $('#ubAvatar').style.setProperty('--frame-accent', frame.accent);
-    else $('#ubAvatar').style.removeProperty('--frame-accent');
+    const avatar = shopItem('frame', u.cosmetics?.equipped?.frame);
+    const profile = $('#ubAvatar');
+    profile.innerHTML = avatar ? avatarMarkup(avatar) : esc(u.name.slice(0, 1).toLocaleUpperCase('tr-TR'));
     $('#ubStats').textContent = `${u.games} oyun · ${u.wins} galibiyet${u.games ? ` · %${Math.round((u.wins / u.games) * 100)}` : ''}`;
     renderDailyCard(u);
     $('#ubChips').innerHTML = chips(u.chips);
@@ -497,11 +496,14 @@
     $('#mGiftDot').classList.toggle('hidden', !u.dailyAvailable);
     if (prev && prev.chips !== u.chips) { const el = $('#ubChips'); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
   }
+  function avatarMarkup(item) {
+    return `<span class="profile-portrait" data-avatar="${item.id}" style="--avatar-bg:${item.color};--avatar-light:${item.accent}" role="img" aria-label="${esc(item.name)}"><span aria-hidden="true">${item.symbol}</span></span>`;
+  }
   function openShop() {
     if (!user) return;
     closeModal();
     const el = $('#shopScreen');
-    const categories = { pawn: 'Piyonlar', dice: 'Zarlar', plate: 'Tabelalar', frame: 'Çerçeveler' };
+    const categories = { pawn: 'Piyonlar', dice: 'Zarlar', plate: 'Tabelalar', frame: 'Avatarlar' };
     let category = 'pawn', collection = false, pending = null, busy = false, message = '';
     const preview = (item) => {
       if (category === 'pawn') return tokenSVG(item.id);
@@ -513,7 +515,7 @@
           <div><strong>${esc(user.name)}</strong><span>${money(1500 * K)}</span></div>
         </div>`;
       }
-      return `<span class="avatar" style="--frame-accent:${item.accent}">${esc(user.name.slice(0, 1).toLocaleUpperCase('tr-TR'))}</span>`;
+      return avatarMarkup(item);
     };
     function render() {
       const { owned = [], equipped = {} } = user.cosmetics || {};
