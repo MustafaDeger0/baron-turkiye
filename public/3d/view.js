@@ -231,6 +231,13 @@ function pipTex(n, skin) {
   const c2 = document.createElement('canvas'); c2.width = c2.height = 128; const d = c2.getContext('2d');
   d.fillStyle = skin?.color || '#c8102e';
   d.fillRect(0, 0, 128, 128);
+  if (skin) {
+    d.strokeStyle = skin.flare;
+    d.globalAlpha = 0.65;
+    d.lineWidth = 3;
+    d.strokeRect(7, 7, 114, 114);
+    d.globalAlpha = 1;
+  }
   d.fillStyle = skin?.pips || '#fff';
   ({ 1: [[64, 64]], 2: [[36, 36], [92, 92]], 3: [[34, 34], [64, 64], [94, 94]], 4: [[36, 36], [92, 36], [36, 92], [92, 92]], 5: [[34, 34], [94, 34], [64, 64], [34, 94], [94, 94]], 6: [[36, 30], [92, 30], [36, 64], [92, 64], [36, 98], [92, 98]] })[n]
     .forEach(([x, y]) => { d.beginPath(); d.arc(x, y, 11, 0, 7); d.fill(); });
@@ -565,27 +572,42 @@ export async function createView(canvas, { squares, groups, ART, ICON, onPick, q
   // ---------- zarlar ----------
   const dieMats = FACE.map((n) => new THREE.MeshStandardMaterial({ map: pipTex(n), roughness: 0.35 }));
   const dice = [0, 1].map((k) => { const m = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.62, 0.62, 4, 0.09), dieMats); m.castShadow = true; m.position.set(k ? 0.45 : -0.45, 0.31, k ? -0.2 : 0.2); m.quaternion.copy(dieQuat(k ? 5 : 3, 0.3)); scene.add(m); return m; });
-  let activeDiceSkin;
+  let activeDiceSkin, diceRoll = 0;
   function setDice(vals, roll, ms = 1000, skin) {
     if (skin !== activeDiceSkin) {
       activeDiceSkin = skin;
+      canvas.dataset.diceSkin = skin?.id || 'classic';
       dieMats.forEach((mat, i) => {
         mat.map.dispose();
         mat.map = pipTex(FACE[i], skin);
+        mat.roughness = skin?.motion === 'kayma' ? 0.2 : 0.35;
       });
     }
+    const rollId = ++diceRoll;
     dice.forEach((d, k) => {
       const endQ = dieQuat(vals[k], Math.PI / 4 + (Math.random() - 0.5) * 0.6);
-      if (!roll) { d.quaternion.copy(endQ); return; }
+      if (!roll) { d.quaternion.copy(endQ); d.position.y = 0.31; return; }
       const from = d.position.clone(), to = new THREE.Vector3((k ? 0.5 : -0.5) + (Math.random() - 0.5) * 0.4, 0.31, (k ? -0.25 : 0.25) + (Math.random() - 0.5) * 0.4);
       const spin = new THREE.Vector3(Math.random() * 14 + 10, Math.random() * 10, Math.random() * 14 + 10);
+      if (skin) spin.multiplyScalar(window.BaronDiceMotion(skin.motion, 0, k).spin);
+      const tumbleEnd = new THREE.Quaternion().setFromEuler(new THREE.Euler(spin.x * 0.75, spin.y * 0.75, spin.z * 0.75));
       anims.push({ t: 0, dur: ms - 60 + k * 60, fn: (t) => {
-        const e = 1 - Math.pow(1 - t, 3);
+        if (rollId !== diceRoll) return;
+        const motion = window.BaronDiceMotion(skin?.motion, t, k);
+        const progress = motion.progress;
+        const e = 1 - Math.pow(1 - progress, 3);
         d.position.lerpVectors(from, to, e);
-        d.position.y = 0.31 + Math.abs(Math.sin(t * Math.PI * 2.2)) * 2.0 * (1 - t);
-        if (t < 0.75) d.rotation.set(spin.x * t, spin.y * t, spin.z * t);
-        else { const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(spin.x * 0.75, spin.y * 0.75, spin.z * 0.75)); d.quaternion.slerpQuaternions(q, endQ, (t - 0.75) / 0.25); }
-        if (t >= 1) { d.quaternion.copy(endQ); d.position.y = 0.31; puff(d.position); }
+        d.position.x += motion.x;
+        d.position.y = 0.31 + motion.y;
+        d.position.z += motion.z;
+        if (progress < 0.75) d.rotation.set(spin.x * progress, spin.y * progress, spin.z * progress);
+        else d.quaternion.slerpQuaternions(tumbleEnd, endQ, (progress - 0.75) / 0.25);
+        if (t >= 1) {
+          d.quaternion.copy(endQ);
+          d.position.copy(to);
+          if (skin) burst(to.clone(), [skin.flare, skin.pips], 10, 0.55);
+          else puff(to);
+        }
       } });
     });
   }

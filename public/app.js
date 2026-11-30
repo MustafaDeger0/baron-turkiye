@@ -257,7 +257,7 @@
     g.players.forEach((p) => V3.ensurePawn(p.id, p.token, p.color));
     BOARD.squares.forEach((s, i) => { const pr = g.props[i]; if (!pr) return; const o = pr.owner && playerById(pr.owner); V3.setProp(i, o ? o.color : null, s.type === 'prop' ? pr.houses : 0, pr.mortgaged); });
     styleOfPawns(g); layoutPawns(false);
-    setDice(g.dice, false, g.diceSkin);
+    setDice(g.dice, false);
     const mv = g.moves && g.moves.length ? g.moves[g.moves.length - 1] : null;
     V3.landed(mv && g.phase !== 'gameover' ? mv.to : null);
   }
@@ -543,6 +543,7 @@
           return `<article class="shop-item" data-product="${item.id}">
             <div class="shop-preview">${preview(item)}</div>
             <strong>${item.name}</strong>
+            ${item.animation ? `<small class="shop-animation">${item.animation}</small>` : ''}
             <small>${has ? (active ? 'Kuşanıldı' : 'Koleksiyonunda') : chips(item.price) + ' çip'}</small>
             ${pending === item.id ? `<div class="shop-confirm"><button class="btn sm primary" data-buy="${item.id}">Onayla</button><button class="btn sm" data-cancel-buy>Vazgeç</button></div>` :
               has ? `<button class="btn sm" data-equip="${item.id}" ${active ? 'disabled' : ''}>${active ? 'Kuşanıldı' : 'Kuşan'}</button>` :
@@ -1255,12 +1256,18 @@
   function cubeHTML() {
     return `<div class="cube">${[1, 2, 3, 4, 5, 6].map((n) => `<div class="face f${n}">${Array.from({ length: 9 }, (_, i) => `<i class="${PIPS[n].includes(i) ? 'on' : ''}"></i>`).join('')}</div>`).join('')}</div>`;
   }
-  function setDice([a, b], roll, skin) {
-    const item = shopItem('dice', skin);
-    if (V3) V3.setDice([a, b], roll, DICE_MS || 1000, item);
+  const diceAnimations = [[], []];
+  function setDice([a, b], roll) {
+    const item = shopItem('dice', user?.cosmetics?.equipped?.dice);
+    const animated = roll && DICE_MS > 0;
+    if (V3) V3.setDice([a, b], animated, DICE_MS || 1000, item);
     [a, b].forEach((n, i) => {
       const die = $(`#die${i + 1}`), cube = $('.cube', die);
       if (!cube) return;
+      diceAnimations[i].forEach((animation) => animation.cancel());
+      diceAnimations[i] = [];
+      die.classList.remove('tumble');
+      cube.style.transition = 'none';
       if (item) {
         die.style.setProperty('--die-color', item.color);
         die.style.setProperty('--die-pips', item.pips);
@@ -1268,14 +1275,32 @@
         die.style.removeProperty('--die-color');
         die.style.removeProperty('--die-pips');
       }
-      if (roll) {
+      const [fx, fy] = FACE_ROT[n];
+      const finalFace = `rotateX(${fx}deg) rotateY(${fy}deg)`;
+      if (animated && item && !V3) {
+        const keyframes = Array.from({ length: 19 }, (_, j) => {
+          const t = j / 18;
+          return window.BaronDiceMotion(item.motion, t, i);
+        });
+        diceAnimations[i] = [
+          die.animate(keyframes.map(({ x, y, z, progress }) => ({
+            transform: `translate(${(x + z * 0.6) * 8}cqw, ${-y * 5}cqw)`,
+            filter: `drop-shadow(0 0 ${Math.sin(Math.PI * progress) * 12}px ${item.flare})`,
+          })), { duration: DICE_MS }),
+          cube.animate(keyframes.map(({ progress, spin: rate }) => {
+            const revolutions = Math.round(rate * 2);
+            const direction = i ? 1 : -1;
+            return { transform: `rotateX(${fx + 360 * revolutions * progress}deg) rotateY(${fy + direction * 360 * progress}deg)` };
+          }), { duration: DICE_MS }),
+        ];
+      } else if (animated && !V3) {
         spin[i][0] += 720 + 360 * Math.floor(Math.random() * 2);
         spin[i][1] += 720 + 360 * Math.floor(Math.random() * 2);
         cube.style.transition = `transform ${DICE_MS - 100}ms cubic-bezier(.12,.75,.28,1)`;
-        die.classList.remove('tumble'); void die.offsetWidth; die.classList.add('tumble');
-      } else cube.style.transition = 'none';
-      const [fx, fy] = FACE_ROT[n];
-      cube.style.transform = `rotateX(${spin[i][0] + fx}deg) rotateY(${spin[i][1] + fy}deg)`;
+        void die.offsetWidth;
+        die.classList.add('tumble');
+      }
+      cube.style.transform = item ? finalFace : `rotateX(${spin[i][0] + fx}deg) rotateY(${spin[i][1] + fy}deg)`;
     });
   }
 
@@ -1525,7 +1550,7 @@
     const stop = hasMoves ? cardStopIndex(g.moves, g, prev) : -1;
     const moveT = hasMoves ? PREVIEW_MS + movesDuration(g.moves, stop) : 0;
     if (animate) sfx('dice');
-    setDice(g.dice, animate, g.diceSkin);
+    setDice(g.dice, animate);
     if (animate && g.dice[0] === g.dice[1]) after(diceT - 150, () => burst('ÇİFT!', '50%', '28%'));
     const ds = $('#diceSum');
     if (g.rollId) { after(animate ? diceT - 250 : 0, () => { ds.textContent = `= ${g.dice[0] + g.dice[1]}`; ds.classList.remove('hidden', 'pop'); void ds.offsetWidth; if (animate) ds.classList.add('pop'); }); }

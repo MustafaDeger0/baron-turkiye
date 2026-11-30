@@ -85,16 +85,36 @@ test('eski çerçeve kaydı profil avatarı olarak kullanılabilir', async ({ pa
   await page.locator('.shop-back').click();
   await expect(page.locator('#ubAvatar')).toHaveText(account.user.name[0].toUpperCase());
 });
-test('mağazadan kuşanılan zar yalnızca oyuncu zar attığında görünür', async ({ page, request }) => {
+test('kuşanılan zar ilk atıştan önce 2D tahtada görünür ve hareket eder', async ({ page, request }) => {
   const account = await login(page, request);
   const headers = { Authorization: `Bearer ${account.token}` };
   expect((await request.post('/api/shop/buy', { headers, data: { item: 'lagun' } })).ok()).toBe(true);
   expect((await request.post('/api/shop/equip', { headers, data: { category: 'dice', item: 'lagun' } })).ok()).toBe(true);
+  await page.reload();
+  await expect(page.locator('#home')).toBeVisible();
   await bots(page);
-  const dieFace = page.locator('#die1 .face').first();
-  await expect(dieFace).not.toHaveCSS('background-color', 'rgb(8, 123, 120)');
-  await page.getByRole('button', { name: 'Zar At', exact: true }).click();
+  const die = page.locator('#die1');
+  const dieFace = die.locator('.face').first();
   await expect(dieFace).toHaveCSS('background-color', 'rgb(8, 123, 120)');
+  await page.getByRole('button', { name: 'Zar At', exact: true }).click();
+  await expect.poll(() => die.evaluate((el) => el.getAnimations().some((a) => a.playState === 'running')), { intervals: [50, 100] }).toBe(true);
+  await expect(dieFace).toHaveCSS('background-color', 'rgb(8, 123, 120)');
+});
+test('kuşanılan zar atıştan önce ortadaki 3D zarlara uygulanır', async ({ page, request }, info) => {
+  test.skip(info.project.name !== 'desktop');
+  const account = await login(page, request, 'low');
+  const headers = { Authorization: `Bearer ${account.token}` };
+  expect((await request.post('/api/shop/buy', { headers, data: { item: 'buzul' } })).ok()).toBe(true);
+  expect((await request.post('/api/shop/equip', { headers, data: { category: 'dice', item: 'buzul' } })).ok()).toBe(true);
+  await page.reload();
+  await expect(page.locator('#home')).toBeVisible();
+  await bots(page);
+  await expect(page.locator('#gl3d')).toBeVisible();
+  await expect(page.locator('#gl3d')).toHaveAttribute('data-dice-skin', 'buzul');
+  await page.screenshot({ path: info.outputPath('buzul-3d.png') });
+  await page.getByRole('button', { name: 'Zar At', exact: true }).click();
+  await expect(page.locator('#diceSum')).not.toHaveClass(/\bhidden\b/);
+  await expect(page.locator('#gl3d')).toHaveAttribute('data-dice-skin', 'buzul');
 });
 test('3D dosyası yüklenemeyince otomatik 2D tahtaya geçilir', async ({ page, request }) => {
   await page.route('**/3d/view.js', (route) => route.abort());
