@@ -805,8 +805,10 @@ const ready = initDb().then(async () => {
   if (!dbError) {
     try {
       await db.provisionAdmins(ADMIN_IDS);
-      restore(rooms, await db.loadWorld(), true);
-      await db.commitWorld(snapshot(rooms, true));
+      await db.claimWorld((saved) => {
+        restore(rooms, saved, true);
+        return snapshot(rooms, true);
+      });
       dbReady = true;
     } catch (e) { dbError = e.message; }
   }

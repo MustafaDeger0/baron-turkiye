@@ -39,6 +39,12 @@ async function check(url) {
       await db.commitWorld(world);
       await assert.rejects(stale.commitWorld(world, [{ key: suffix + ':stale', entries: [{ uid: a.id, chips: 100 }] }]), { code: 'WORLD_STALE' });
       assert.equal((await db.byId(a.id)).chips, 1250, 'eski sunucunun işlemi ve kaydı geri alınır');
+      await stale.claimWorld((saved) => {
+        assert.deepEqual(saved, world, 'devralma sırasında son maç kaydı yüklenir');
+        return { ...saved, savedAt: saved.savedAt + 1 };
+      });
+      await assert.rejects(db.commitWorld(world), { code: 'WORLD_STALE' });
+      assert.equal((await db.loadWorld()).savedAt, world.savedAt + 1);
       await stale.close();
     }
     assert.equal(await db.equipCosmetic(a.id, 'new-key', 'pawn', 'kale'), null);

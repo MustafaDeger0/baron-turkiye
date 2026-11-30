@@ -88,6 +88,23 @@ function pgStore(url) {
     byEmail: (email) => one('SELECT * FROM users WHERE email = $1', [email]),
     byId: (id) => one('SELECT * FROM users WHERE id = $1', [id]),
     async loadWorld() { const row = await one('SELECT payload, revision FROM game_world WHERE id = 1'); worldRevision = Number(row?.revision || 0); return row?.payload || null; },
+    async claimWorld(recover) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query("INSERT INTO game_world (id, payload) VALUES (1, 'null'::jsonb) ON CONFLICT DO NOTHING");
+        const { rows: [saved] } = await client.query('SELECT payload FROM game_world WHERE id = 1 FOR UPDATE');
+        const world = recover(saved.payload);
+        const { rows: [updated] } = await client.query('UPDATE game_world SET payload = $1, revision = revision + 1 WHERE id = 1 RETURNING revision', [JSON.stringify(world)]);
+        await client.query('COMMIT');
+        worldRevision = Number(updated.revision);
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      } finally {
+        client.release();
+      }
+    },
     async commitWorld(world, operations = []) {
       validateOperations(operations);
       const client = await pool.connect();
@@ -208,6 +225,9 @@ function jsonStore(file) {
     byEmail: async (email) => { const u = find((x) => x.email === email); return u && { ...u }; },
     byId: async (id) => (data.users[id] ? { ...data.users[id] } : null),
     loadWorld: async () => data.world ? structuredClone(data.world) : null,
+    async claimWorld(recover) {
+      await this.commitWorld(recover(await this.loadWorld()));
+    },
     async commitWorld(world, operations = []) {
       validateOperations(operations);
       const before = structuredClone(data), touched = new Set();
