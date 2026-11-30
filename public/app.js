@@ -293,7 +293,7 @@
   }
   function showScreen(id) {
     document.body.classList.toggle('at-home', id === 'home');
-    ['loading', 'auth', 'home', 'lobby', 'game'].forEach((s) => $(`#${s}`).classList.toggle('hidden', s !== id));
+    ['loading', 'auth', 'home', 'shopScreen', 'lobby', 'game'].forEach((s) => $(`#${s}`).classList.toggle('hidden', s !== id));
     if (id === 'home' && token) loadLeaderboard();
     document.body.classList.toggle('ingame', id === 'game');
     if (id === 'game') requestAnimationFrame(() => { fitLayout(); if (V3) V3.resize(); if (boardBuilt) layoutPawns(false); });
@@ -333,7 +333,11 @@
   const playerById = (id) => game() && game().players.find((p) => p.id === id);
   const sq = (i) => BOARD.squares[i];
   const groupColor = (s) => (s.group ? BOARD.groups[s.group].color : s.type === 'station' ? '#3b4046' : '#8a8a8a');
-  const tokenSVG = (t) => TOKENS[t] || TOKENS.araba;
+  const tokenSVG = (t) => {
+    const item = shopItem('pawn', t);
+    if (item?.symbol) return `<span class="pawn-symbol" style="color:${item.color}" aria-hidden="true">${item.symbol}</span>`;
+    return TOKENS[t] || TOKENS.araba;
+  };
   // 3D görünümlü oyun piyonu (oyuncu renginde ışık-gölge)
   function mixHex(a, b, t) {
     const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
@@ -373,7 +377,10 @@
   }
   $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal' || e.target.closest('[data-close]')) closeModal(); });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeModal();
+    if (e.key === 'Escape') {
+      if (!$('#shopScreen').classList.contains('hidden')) showScreen('home');
+      else closeModal();
+    }
     if ((e.key === 'f' || e.key === 'F') && !e.target.closest('input,textarea,select') && !$('#game').classList.contains('hidden')) toggleFullscreen();
   });
   function confirmBox(text, yesLabel, onYes) {
@@ -492,22 +499,38 @@
   }
   function openShop() {
     if (!user) return;
+    closeModal();
+    const el = $('#shopScreen');
     const categories = { pawn: 'Piyonlar', dice: 'Zarlar', plate: 'Tabelalar', frame: 'Çerçeveler' };
-    let category = 'pawn', pending = null, busy = false, message = '';
+    let category = 'pawn', collection = false, pending = null, busy = false, message = '';
     const preview = (item) => {
       if (category === 'pawn') return tokenSVG(item.id);
-      if (category === 'dice') return `<span class="shop-die" style="--preview:${item.color};--preview-ink:${item.pips}">⚄</span>`;
+      if (category === 'dice') return `<span class="shop-dice-pair" style="--preview:${item.color};--preview-ink:${item.pips}" aria-hidden="true"><span class="shop-die">⚂</span><span class="shop-die">⚄</span></span>`;
       if (category === 'plate') return `<span class="shop-nameplate" style="${plateStyle(item)}">${esc(user.name)}</span>`;
       return `<span class="avatar" style="--frame-accent:${item.accent}">${esc(user.name.slice(0, 1).toLocaleUpperCase('tr-TR'))}</span>`;
     };
-    openModal(function render(el) {
+    function render() {
       const { owned = [], equipped = {} } = user.cosmetics || {};
+      const items = shopCatalog[category]
+        .filter((item) => !collection || owned.includes(item.id))
+        .sort((a, b) => a.price - b.price);
       el.innerHTML = `<div class="shop">
-        <h3>Mağaza</h3>
-        <p class="shop-lead">Görünümünü çiplerle özelleştir. Piyon, zar ve tabela seçimlerin yeni masanda görünür.</p>
-        <div class="shop-wallet"><span>Çip bakiyen</span><strong>${chips(user.chips)}</strong></div>
-        <div class="shop-tabs" role="group" aria-label="Mağaza kategorileri">${Object.entries(categories).map(([id, label]) => `<button class="btn sm" data-shop-tab="${id}" aria-pressed="${category === id}">${label}</button>`).join('')}</div>
-        <div class="shop-grid">${shopCatalog[category].map((item) => {
+        <header class="shop-header">
+          <div><button class="shop-back" type="button">← Ana ekran</button>
+          <h1 id="shopTitle" tabindex="-1">Mağaza</h1>
+          <p class="shop-lead">Piyonunu, zarlarını ve oyuncu görünümünü özelleştir.</p></div>
+          <div class="shop-wallet"><span>Çip bakiyen</span><strong>${chips(user.chips)}</strong></div>
+        </header>
+        <div class="shop-navigation">
+          <div class="shop-tabs" role="group" aria-label="Mağaza kategorileri">${Object.entries(categories).map(([id, label]) => `<button class="btn" data-shop-tab="${id}" aria-pressed="${category === id}">${label} <small>${shopCatalog[id].length}</small></button>`).join('')}</div>
+          <button class="btn shop-collection" type="button" aria-pressed="${collection}">Koleksiyonum <small>${owned.length}</small></button>
+        </div>
+        <div class="shop-status">
+          <span role="status">${esc(message)}</span>
+          ${equipped[category] ? '<button class="btn sm ghost" data-equip="">Varsayılana dön</button>' : ''}
+        </div>
+        ${items.length ? '' : '<p class="shop-empty">Bu kategoride henüz bir ürünün yok.</p>'}
+        <div class="shop-grid">${items.map((item) => {
           const has = owned.includes(item.id), active = equipped[category] === item.id;
           return `<article class="shop-item" data-product="${item.id}">
             <div class="shop-preview">${preview(item)}</div>
@@ -518,18 +541,19 @@
               `<button class="btn sm primary" data-confirm-buy="${item.id}" ${user.chips < item.price ? 'disabled' : ''}>${user.chips < item.price ? 'Çip yetersiz' : 'Satın al'}</button>`}
           </article>`;
         }).join('')}</div>
-        <div class="shop-foot">
-          ${equipped[category] ? '<button class="btn sm ghost" data-equip="">Varsayılana dön</button>' : ''}
-          <span role="status">${esc(message)}</span>
-        </div>
       </div>`;
-      const refresh = () => render(el);
+      const refresh = (selector) => {
+        render();
+        if (typeof selector === 'string') $(selector, el)?.focus({ preventScroll: true });
+      };
+      $('.shop-back', el).onclick = () => showScreen('home');
+      $('.shop-collection', el).onclick = () => { collection = !collection; pending = null; message = ''; refresh('.shop-collection'); };
       const update = async (action, item) => {
         if (busy) return;
         busy = true;
         const accountId = user.id;
         const shop = el.querySelector('.shop');
-        $$('button', el).forEach((b) => { b.disabled = true; });
+        $$('button:not(.shop-back)', el).forEach((b) => { b.disabled = true; });
         try {
           const r = await api(`/api/shop/${action}`, { category, item });
           if (user?.id !== accountId) return;
@@ -540,16 +564,21 @@
         } finally {
           pending = null;
           busy = false;
-          if (user?.id === accountId && shop.isConnected && !$('#modal').classList.contains('hidden')) refresh();
+          if (user?.id === accountId && shop.isConnected && !el.classList.contains('hidden')) {
+            refresh(item ? `[data-equip="${item}"]:not(:disabled)` : '[data-shop-tab][aria-pressed="true"]');
+          }
         }
       };
-      $$('[data-shop-tab]', el).forEach((b) => { b.onclick = () => { category = b.dataset.shopTab; pending = null; message = ''; refresh(); }; });
-      $$('[data-confirm-buy]', el).forEach((b) => { b.onclick = () => { pending = b.dataset.confirmBuy; message = ''; refresh(); }; });
+      $$('[data-shop-tab]', el).forEach((b) => { b.onclick = () => { category = b.dataset.shopTab; pending = null; message = ''; refresh(`[data-shop-tab="${category}"]`); }; });
+      $$('[data-confirm-buy]', el).forEach((b) => { b.onclick = () => { pending = b.dataset.confirmBuy; message = ''; refresh(`[data-buy="${pending}"]`); }; });
       $$('[data-buy]', el).forEach((b) => { b.onclick = () => update('buy', b.dataset.buy); });
-      $$('[data-cancel-buy]', el).forEach((b) => { b.onclick = () => { pending = null; refresh(); }; });
+      $$('[data-cancel-buy]', el).forEach((b) => { b.onclick = () => { const id = pending; pending = null; refresh(`[data-confirm-buy="${id}"]`); }; });
       $$('[data-equip]', el).forEach((b) => { b.onclick = () => update('equip', b.dataset.equip || null); });
-    });
-    modalRender = null;
+    }
+    render();
+    showScreen('shopScreen');
+    el.scrollTop = 0;
+    $('#shopTitle').focus({ preventScroll: true });
   }
   const plateStyle = (item) => item ? `--plate-bg:${item.color};--plate-ink:${item.ink};--plate-accent:${item.accent}` : '';
   $$('[data-shop]').forEach((b) => { b.onclick = openShop; });
@@ -712,7 +741,7 @@
     const tp = $('#botTokPick'), cp = $('#botColPick'); if (!tp) return;
     const equipped = shopItem('pawn', user?.cosmetics?.equipped?.pawn);
     const names = equipped ? { ...TOKEN_NAMES, [equipped.id]: equipped.name } : TOKEN_NAMES;
-    tp.innerHTML = Object.keys(names).map((k) => `<button type="button" class="${k === look.icon ? 'sel' : ''}" data-k="${k}" style="--c:${look.color}" title="${names[k]}">${TOKENS[k]}<small>${names[k]}</small></button>`).join('');
+    tp.innerHTML = Object.keys(names).map((k) => `<button type="button" class="${k === look.icon ? 'sel' : ''}" data-k="${k}" style="--c:${look.color}" title="${names[k]}">${tokenSVG(k)}<small>${names[k]}</small></button>`).join('');
     cp.innerHTML = PICK_COLORS.map((c) => `<button type="button" class="${c === look.color ? 'sel' : ''}" data-c="${c}" style="--c:${c}" aria-label="renk"></button>`).join('');
     $$('button', tp).forEach((b) => { b.onclick = () => { look.icon = b.dataset.k; store.set('baron_icon', look.icon); renderLookPick(); }; });
     $$('button', cp).forEach((b) => { b.onclick = () => { look.color = b.dataset.c; store.set('baron_color', look.color); renderLookPick(); }; });
@@ -768,7 +797,7 @@
     $('#conn').classList.add('hidden');
     socket.emit('room:resume', (res) => {
       if (res && res.ok) handle(res);
-      else { session = null; if (!room) { showScreen('home'); socket.emit('rooms:list', renderRooms); } }
+      else { session = null; if (!room) { if ($('#shopScreen').classList.contains('hidden')) showScreen('home'); socket.emit('rooms:list', renderRooms); } }
     });
   });
   let connFails = 0;
@@ -825,7 +854,7 @@
     const takenC = new Set(room.players.filter((p) => p !== mine).map((p) => p.color));
     const equipped = shopItem('pawn', mine?.style?.pawn);
     const names = equipped ? { ...TOKEN_NAMES, [equipped.id]: equipped.name } : TOKEN_NAMES;
-    $('#iconPicker').innerHTML = Object.keys(names).map((i) => `<button class="chip ${mine && mine.icon === i ? 'sel' : ''} ${takenI.has(i) ? 'taken' : ''}" data-icon="${i}" title="${names[i]}">${TOKENS[i]}</button>`).join('');
+    $('#iconPicker').innerHTML = Object.keys(names).map((i) => `<button class="chip ${mine && mine.icon === i ? 'sel' : ''} ${takenI.has(i) ? 'taken' : ''}" data-icon="${i}" title="${names[i]}">${tokenSVG(i)}</button>`).join('');
     $('#colorPicker').innerHTML = COLORS.map((c) => `<button class="chip ${mine && mine.color === c ? 'sel' : ''} ${takenC.has(c) ? 'taken' : ''}" data-color="${c}" style="background:${c}"></button>`).join('');
     $$('[data-rmbot]').forEach((b) => { b.onclick = () => socket.emit('lobby:bot', { id: b.dataset.rmbot }, handle); });
     $$('[data-icon]').forEach((b) => { b.onclick = () => socket.emit('lobby:token', { icon: b.dataset.icon }); });

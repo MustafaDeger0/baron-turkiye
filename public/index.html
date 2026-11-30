@@ -69,7 +69,7 @@
     <div class="m-topbar">
       <button class="icon-btn" id="homeMenuBtn" aria-label="Menü">☰</button>
       <div class="m-chips" id="mChips"></div>
-      <button class="btn sm" data-shop>Mağaza</button>
+      <button class="btn shop-entry" type="button" data-shop>Mağaza</button>
       <button class="icon-btn gift" id="mGiftBtn" aria-label="Günlük ödül">🎁<i class="dot hidden" id="mGiftDot"></i></button>
       <button class="icon-btn" data-settings aria-label="Ayarlar">⚙</button>
     </div>
@@ -124,7 +124,7 @@
             <button class="btn sm ghost" id="logoutBtn" title="Çıkış yap">Çıkış</button>
           </div>
         </div>
-        <div class="p-chips"><small>ÇİPLERİN</small><div id="ubChips"></div><button class="btn sm" data-shop>Mağaza</button></div>
+        <div class="p-chips"><small>ÇİPLERİN</small><div id="ubChips"></div><button class="btn shop-entry" type="button" data-shop>Mağaza</button></div>
       </div>
 
       <div class="card daily-card">
@@ -183,6 +183,7 @@
 </section>
 
 <!-- ============ LOBİ ============ -->
+<section id="shopScreen" class="screen hidden" aria-labelledby="shopTitle"></section>
 <section id="lobby" class="screen hidden">
   <div class="lobby-wrap">
     <div class="card">

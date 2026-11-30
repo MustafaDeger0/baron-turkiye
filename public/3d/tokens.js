@@ -120,7 +120,98 @@ function crystal(color) {
   return g;
 }
 
-const MAKERS = { araba: car, sapka: hat, gemi: ship, cay: teaGlass, nazar: evilEye, ucak: plane, tac: crown, roket: rocket, kale: tower, kristal: crystal };
+function displayBase(color) {
+  const group = new THREE.Group();
+  add(group, new THREE.CylinderGeometry(0.24, 0.27, 0.08, 16), std(color), 0, 0.04, 0);
+  return group;
+}
+
+function lighthouse(color) {
+  const g = displayBase(color), red = std('#d84245'), white = std('#fdf0dc');
+  add(g, new THREE.CylinderGeometry(0.13, 0.17, 0.23, 12), white, 0, 0.19, 0);
+  add(g, new THREE.CylinderGeometry(0.115, 0.132, 0.09, 12), red, 0, 0.35, 0);
+  add(g, new THREE.CylinderGeometry(0.1, 0.115, 0.14, 12), white, 0, 0.46, 0);
+  add(g, new THREE.CylinderGeometry(0.089, 0.089, 0.10, 8), std('#ffce64', { emissive: '#8a5100', emissiveIntensity: 0.65 }), 0, 0.57, 0);
+  add(g, new THREE.ConeGeometry(0.14, 0.13, 12), red, 0, 0.67, 0);
+  return g;
+}
+
+function drum(color) {
+  const g = displayBase(color), skin = std('#ffe2b2'), copper = std('#b15a30');
+  add(g, new THREE.CylinderGeometry(0.23, 0.23, 0.29, 24), copper, 0, 0.25, 0);
+  for (const y of [0.10, 0.40]) add(g, new THREE.CylinderGeometry(0.245, 0.245, 0.036, 24), skin, 0, y, 0);
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    add(g, new THREE.CylinderGeometry(0.009, 0.009, 0.29, 6), skin, 0.233 * Math.cos(a), 0.25, 0.233 * Math.sin(a));
+  }
+  add(g, new THREE.CylinderGeometry(0.014, 0.018, 0.34, 8), copper, 0, 0.432, 0, Math.PI / 2, 0, 0.5);
+  return g;
+}
+
+function mushroom(color) {
+  const g = displayBase(color), ivory = std('#fff0d4');
+  add(g, new THREE.CylinderGeometry(0.09, 0.12, 0.27, 16), ivory, 0, 0.20, 0);
+  add(g, new THREE.SphereGeometry(0.26, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), std('#cf515b'), 0, 0.33, 0);
+  add(g, new THREE.CylinderGeometry(0.258, 0.22, 0.043, 24), ivory, 0, 0.316, 0);
+  for (let i = 0; i < 5; i++) {
+    const a = i * Math.PI * 2 / 5;
+    add(g, new THREE.SphereGeometry(0.034, 8, 6), ivory, 0.17 * Math.cos(a), 0.521, 0.17 * Math.sin(a));
+  }
+  return g;
+}
+
+function pyramid(color) {
+  const g = displayBase(color), sand = std('#e4ad59');
+  add(g, new THREE.ConeGeometry(0.29, 0.45, 4), sand, 0, 0.305, 0, 0, Math.PI / 4, 0);
+  add(g, new THREE.ConeGeometry(0.105, 0.164, 4), std('#ffe6a5'), 0, 0.448, 0, 0, Math.PI / 4, 0);
+  return g;
+}
+
+function balloon(color) {
+  const g = displayBase(color);
+  add(g, new THREE.BoxGeometry(0.17, 0.13, 0.15), std('#a7653c'), 0, 0.135, 0);
+  const cord = std('#d7b98a');
+  for (const x of [-0.065, 0.065]) add(g, new THREE.CylinderGeometry(0.012, 0.012, 0.15, 6), cord, x, 0.26, 0);
+  const envelope = add(g, new THREE.SphereGeometry(0.22, 16, 16), std('#e8587d'), 0, 0.48, 0);
+  envelope.scale.set(1, 1.23, 1);
+  return g;
+}
+
+function hourglass(color) {
+  const g = displayBase(color), brass = std('#d2a35b'), sand = std('#ffdc8a');
+  for (const y of [0.12, 0.58]) add(g, new THREE.CylinderGeometry(0.18, 0.18, 0.045, 20), brass, 0, y, 0);
+  const glass = std('#acdff2', { transparent: true, opacity: 0.35, depthWrite: false });
+  add(g, new THREE.CylinderGeometry(0.15, 0.035, 0.22, 16), glass, 0, 0.45, 0);
+  add(g, new THREE.CylinderGeometry(0.035, 0.15, 0.22, 16), glass, 0, 0.235, 0);
+  add(g, new THREE.ConeGeometry(0.12, 0.12, 16), sand, 0, 0.205, 0);
+  return g;
+}
+
+function satellite(color) {
+  const g = displayBase(color), metal = std('#c0ceda'), blue = std('#234577'), grid = std('#87b5e8');
+  add(g, new THREE.CylinderGeometry(0.034, 0.048, 0.28, 8), metal, 0, 0.20, 0);
+  add(g, new THREE.BoxGeometry(0.18, 0.2, 0.15), metal, 0, 0.40, 0);
+  for (const x of [-0.21, 0.21]) {
+    add(g, new THREE.BoxGeometry(0.22, 0.15, 0.025), blue, x, 0.42, 0);
+    for (const offset of [-0.052, 0, 0.052]) add(g, new THREE.BoxGeometry(0.006, 0.15, 0.028), grid, x + offset, 0.42, 0);
+  }
+  add(g, new THREE.CylinderGeometry(0.14, 0.03, 0.075, 20), metal, 0, 0.54, 0);
+  return g;
+}
+
+function trophy(color) {
+  const g = displayBase(color), gold = std('#f5bc4c', { metalness: 0.35, roughness: 0.24 });
+  add(g, new THREE.CylinderGeometry(0.052, 0.084, 0.16, 12), gold, 0, 0.16, 0);
+  add(g, lathe([[0, 0.22], [0.09, 0.23], [0.15, 0.33], [0.19, 0.52], [0.16, 0.52], [0.13, 0.36], [0.07, 0.28], [0, 0.28]]), gold);
+  for (const x of [-0.175, 0.175]) add(g, new THREE.TorusGeometry(0.068, 0.016, 8, 16), gold, x, 0.41, 0);
+  return g;
+}
+
+const MAKERS = {
+  araba: car, sapka: hat, gemi: ship, cay: teaGlass, nazar: evilEye, ucak: plane, tac: crown, roket: rocket,
+  kale: tower, kristal: crystal, fener: lighthouse, davul: drum, mantar: mushroom, piramit: pyramid,
+  balon: balloon, kumsaati: hourglass, uydu: satellite, kupa: trophy,
+};
 export function makeToken(token, color) {
   const g = (MAKERS[token] || car)(color);
   g.scale.setScalar(1.15);

@@ -29,10 +29,17 @@ test('2D tahta, tapu ve oyun kontrolleri kullanılabilir', async ({ page, reques
   expect(errors).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('2d-board.png'), animations: 'disabled', timeout: 15000 });
 });
-test('mağazadan alınan görünüm yenilemeden sonra masada kullanılır', async ({ page, request }) => {
+test('mağazadan alınan görünüm yenilemeden sonra masada kullanılır', async ({ page, request }, info) => {
   const account = await login(page, request);
   const shop = () => page.locator('[data-shop]:visible').click();
   await shop();
+  await expect(page.getByRole('heading', { name: 'Mağaza', exact: true })).toBeVisible();
+  await expect(page.locator('#home')).toBeHidden();
+  await expect(page.locator('.shop-item')).toHaveCount(10);
+  await page.locator('.shop-collection').click();
+  await expect(page.locator('.shop-empty')).toBeVisible();
+  await page.locator('.shop-collection').click();
+  await page.screenshot({ path: info.outputPath('shop.png'), animations: 'disabled', timeout: 15000 });
   await page.locator('[data-confirm-buy="kale"]').click();
   await page.locator('[data-buy="kale"]').click();
   await expect(page.locator('.shop-wallet')).toContainText('350');
@@ -44,6 +51,11 @@ test('mağazadan alınan görünüm yenilemeden sonra masada kullanılır', asyn
   await expect(page.locator('.shop-wallet')).toContainText('50');
   await page.locator('[data-equip="mermer"]').click();
   await expect(page.locator('[data-equip="mermer"]')).toBeDisabled();
+  await page.locator('.shop-collection').click();
+  await expect(page.locator('.shop-item')).toHaveCount(1);
+  await page.locator('.shop-back').click();
+  await expect(page.locator('#home')).toBeVisible();
+  await expect(page.locator('#shopScreen')).toBeHidden();
   await page.reload();
   await expect(page.locator('#home')).toBeVisible();
   await bots(page);
