@@ -93,10 +93,12 @@ test('kuşanılan zar ilk atıştan önce 2D tahtada görünür ve hareket eder'
   await page.reload();
   await expect(page.locator('#home')).toBeVisible();
   await bots(page);
+  const roll = page.getByRole('button', { name: 'Zar At', exact: true });
+  await expect(roll).toBeVisible({ timeout: 30000 });
   const die = page.locator('#die1');
   const dieFace = die.locator('.face').first();
   await expect(dieFace).toHaveCSS('background-color', 'rgb(8, 123, 120)');
-  await page.getByRole('button', { name: 'Zar At', exact: true }).click();
+  await roll.click();
   await expect.poll(() => die.evaluate((el) => el.getAnimations().some((a) => a.playState === 'running')), { intervals: [50, 100] }).toBe(true);
   await expect(dieFace).toHaveCSS('background-color', 'rgb(8, 123, 120)');
 });
@@ -109,12 +111,63 @@ test('kuşanılan zar atıştan önce ortadaki 3D zarlara uygulanır', async ({ 
   await page.reload();
   await expect(page.locator('#home')).toBeVisible();
   await bots(page);
+  const roll = page.getByRole('button', { name: 'Zar At', exact: true });
+  await expect(roll).toBeVisible({ timeout: 30000 });
   await expect(page.locator('#gl3d')).toBeVisible();
   await expect(page.locator('#gl3d')).toHaveAttribute('data-dice-skin', 'buzul');
   await page.screenshot({ path: info.outputPath('buzul-3d.png') });
-  await page.getByRole('button', { name: 'Zar At', exact: true }).click();
-  await expect(page.locator('#diceSum')).not.toHaveClass(/\bhidden\b/);
+  await roll.click();
+  await expect(roll).toBeHidden();
   await expect(page.locator('#gl3d')).toHaveAttribute('data-dice-skin', 'buzul');
+});
+test('iki oyuncunun ekranında zar seti sırayla değişir', async ({ page, browser, request }, info) => {
+  test.skip(info.project.name !== 'desktop');
+  const other = await browser.newPage();
+  try {
+    const owner = await login(page, request);
+    await page.locator('[data-shop]:visible').click();
+    await page.locator('[data-shop-tab="dice"]').click();
+    await page.locator('[data-confirm-buy="lagun"]').click();
+    await page.locator('[data-buy="lagun"]').click();
+    await page.locator('[data-equip="lagun"]').click();
+    await expect(page.locator('[data-equip="lagun"]')).toHaveText('Kuşanıldı');
+    await page.locator('.shop-back').click();
+    await login(other, request);
+    await page.locator('#showCreateBtn').click();
+    await page.locator('#maxPlayersSel').selectOption('2');
+    await page.locator('#createForm button[type=submit]').click();
+    await expect(page.locator('#lobby')).toBeVisible();
+    await other.locator('#codeInput').fill(await page.locator('#lobbyCode').innerText());
+    await other.locator('#joinBtn').click();
+    await expect(other.locator('#lobby')).toBeVisible();
+    await page.locator('#startBtn').click();
+    for (const screen of [page, other]) {
+      await expect(screen.locator('#game')).toBeVisible();
+      await expect(screen.locator('#countdown')).toBeHidden({ timeout: 10000 });
+      await expect(screen.locator('#playerList li.turn')).toBeVisible();
+    }
+    const first = (await page.locator('#playerList li.turn').innerText()).includes(owner.user.name) ? page : other;
+    const second = first === page ? other : page;
+    const checkDice = async (turn) => {
+      for (const screen of [page, other]) {
+        const face = expect(screen.locator('#die1 .face').first());
+        if (turn === page) await face.toHaveCSS('background-color', 'rgb(8, 123, 120)');
+        else await face.not.toHaveCSS('background-color', 'rgb(8, 123, 120)');
+      }
+    };
+    await checkDice(first);
+    const action = first.locator('#actions :is([data-a="roll"], [data-a="buy"], [data-a="endTurn"]):enabled').first();
+    let ended = false;
+    for (let step = 0; step < 8 && !ended; step++) {
+      ended = await action.getAttribute('data-a', { timeout: 12000 }) === 'endTurn';
+      await action.click();
+    }
+    expect(ended).toBe(true);
+    await expect(second.locator('#actions [data-a="roll"]')).toBeVisible();
+    await checkDice(second);
+  } finally {
+    await other.close();
+  }
 });
 test('3D dosyası yüklenemeyince otomatik 2D tahtaya geçilir', async ({ page, request }) => {
   await page.route('**/3d/view.js', (route) => route.abort());

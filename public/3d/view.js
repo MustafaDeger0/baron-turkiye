@@ -572,6 +572,7 @@ export async function createView(canvas, { squares, groups, ART, ICON, onPick, q
   // ---------- zarlar ----------
   const dieMats = FACE.map((n) => new THREE.MeshStandardMaterial({ map: pipTex(n), roughness: 0.35 }));
   const dice = [0, 1].map((k) => { const m = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.62, 0.62, 4, 0.09), dieMats); m.castShadow = true; m.position.set(k ? 0.45 : -0.45, 0.31, k ? -0.2 : 0.2); m.quaternion.copy(dieQuat(k ? 5 : 3, 0.3)); scene.add(m); return m; });
+  canvas.dataset.diceSkin = 'classic';
   let activeDiceSkin, diceRoll = 0;
   function setDice(vals, roll, ms = 1000, skin) {
     if (skin !== activeDiceSkin) {

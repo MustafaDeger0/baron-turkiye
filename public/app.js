@@ -257,7 +257,7 @@
     g.players.forEach((p) => V3.ensurePawn(p.id, p.token, p.color));
     BOARD.squares.forEach((s, i) => { const pr = g.props[i]; if (!pr) return; const o = pr.owner && playerById(pr.owner); V3.setProp(i, o ? o.color : null, s.type === 'prop' ? pr.houses : 0, pr.mortgaged); });
     styleOfPawns(g); layoutPawns(false);
-    setDice(g.dice, false);
+    setDice(g.dice, false, turnDiceSkin(g));
     const mv = g.moves && g.moves.length ? g.moves[g.moves.length - 1] : null;
     V3.landed(mv && g.phase !== 'gameover' ? mv.to : null);
   }
@@ -1257,8 +1257,11 @@
     return `<div class="cube">${[1, 2, 3, 4, 5, 6].map((n) => `<div class="face f${n}">${Array.from({ length: 9 }, (_, i) => `<i class="${PIPS[n].includes(i) ? 'on' : ''}"></i>`).join('')}</div>`).join('')}</div>`;
   }
   const diceAnimations = [[], []];
-  function setDice([a, b], roll) {
-    const item = shopItem('dice', user?.cosmetics?.equipped?.dice);
+  function turnDiceSkin(g) {
+    return g.players.find((player) => player.id === g.turn)?.style?.dice || null;
+  }
+  function setDice([a, b], roll, skin) {
+    const item = shopItem('dice', skin);
     const animated = roll && DICE_MS > 0;
     if (V3) V3.setDice([a, b], animated, DICE_MS || 1000, item);
     [a, b].forEach((n, i) => {
@@ -1550,12 +1553,15 @@
     const stop = hasMoves ? cardStopIndex(g.moves, g, prev) : -1;
     const moveT = hasMoves ? PREVIEW_MS + movesDuration(g.moves, stop) : 0;
     if (animate) sfx('dice');
-    setDice(g.dice, animate);
+    const currentSkin = turnDiceSkin(g);
+    const rollSkin = animate ? g.diceSkin : currentSkin;
+    setDice(g.dice, animate, rollSkin);
     if (animate && g.dice[0] === g.dice[1]) after(diceT - 150, () => burst('ÇİFT!', '50%', '28%'));
     const ds = $('#diceSum');
     if (g.rollId) { after(animate ? diceT - 250 : 0, () => { ds.textContent = `= ${g.dice[0] + g.dice[1]}`; ds.classList.remove('hidden', 'pop'); void ds.offsetWidth; if (animate) ds.classList.add('pop'); }); }
     else ds.classList.add('hidden');
     after(diceT, () => {
+      if (rollSkin !== currentSkin) setDice(g.dice, false, currentSkin);
       if (hasMoves) { previewTarget(g.moves); after(PREVIEW_MS, () => animateMoves(g.moves, g, stop, prev)); }
       else snapTokens(g);
       after(moveT, () => renderMain(g, prev, fast));
