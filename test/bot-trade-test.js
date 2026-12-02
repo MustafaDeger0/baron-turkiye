@@ -40,4 +40,21 @@ g = mk(); own(g, 'b', [6, 8, 37]); own(g, 'h', [9, 39]);
 t = { id: 3, from: 'h', to: 'b', giveProps: [9], getProps: [37], giveCash: 100 * K, getCash: 0, giveJail: 0, getJail: 0 };
 const ok6 = evaluateTrade(g, g.player('b'), t);
 console.log('   (karşılıklı set + 100.000 → bot', ok6 ? 'kabul etti' : 'reddetti', ')');
+
+// Aynı zorlukta, karakter farkı ihale ve bina kararına yansır.
+g = mk();
+const bot = g.player('b');
+g.phase = 'auction';
+g.auction = { idx: 39, bid: 350 * K, passed: [], bidder: 'h' };
+assert(decide(g, bot).type === 'pass', 'normal bot bu ihaleden çekilir');
+bot.personality = 'bidder';
+assert(decide(g, bot).type === 'bid', 'açık artırmacı aynı ihalede teklif verir');
+g = mk();
+own(g, 'b', [6, 8, 9]);
+const builder = g.player('b');
+builder.cash = 150 * K;
+builder.personality = 'saver';
+assert(decide(g, builder).type === 'endTurn', 'tedbirli bot nakit tutar');
+builder.personality = 'builder';
+assert(decide(g, builder).type === 'build', 'müteahhit aynı bakiyeyle inşaat yapar');
 console.log('BOT TAKAS TESTLERİ GEÇTİ');

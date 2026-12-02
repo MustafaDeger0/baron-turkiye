@@ -1,0 +1,67 @@
+.reaction-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 15px; }
+.reaction-options button { display: grid; place-items: center; gap: 5px; min-height: 74px; padding: 6px; font-size: 14px; }
+.reaction-options button span { font-size: 27px; }
+.reaction-feed { position: fixed; z-index: 24; top: max(19%, calc(var(--sat, 0px) + 72px)); left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 5px; width: min(270px, 85vw); pointer-events: none; }
+.table-reaction { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 6px 13px; border: 1px solid #dfc476; border-radius: 20px; background: #132f39; color: #fff4d6; box-shadow: 0 4px 15px #09232e55; font-size: 14px; font-weight: 800; animation: reaction-rise .25s ease-out both; }
+.table-reaction span:first-child { font-size: 24px; }
+@keyframes reaction-rise { from { opacity: 0; transform: translateY(10px) scale(.9); } }
+@media (prefers-reduced-motion: reduce) { .table-reaction { animation: none; } }
+.bot-personality { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; font-size: 10px; font-weight: 800; line-height: 1.15; }
+#lobbyPlayers .bot-personality { font-size: 12px; }
+#game.many .bot-personality { font-size: 9px; }
+@media (max-width: 395px) {
+  #game:is(.g2d, .many) .tb { gap: 3px; }
+  #game:is(.g2d, .many) .tb-left .tbb { width: 34px; }
+  #game:is(.g2d, .many) .tb-right .tbb.wide { width: 43px; }
+  #game:is(.g2d, .many) .tb-right .tbb.wide span { font-size: 8px; }
+}
+
+.winter-greeting, .winter-table-decor { display: none; }
+.winter-season {
+  --winter-gold: #ffe1a0;
+  --winter-green: #23694e;
+  --winter-red: #ad263d;
+}
+.winter-season :is(#auth, #home) {
+  position: relative;
+  isolation: isolate;
+  background: radial-gradient(ellipse at 18% 0, #28685b 0, transparent 44%),
+    radial-gradient(ellipse at 90% 22%, #49364a 0, transparent 40%),
+    linear-gradient(160deg, #0c2c36, #112331 70%);
+}
+.winter-season :is(#auth, #home)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(circle, #fff8 1px, transparent 2px),
+    radial-gradient(circle, #fff5 2px, transparent 3px),
+    radial-gradient(circle, #ffe1a077 1px, transparent 2px);
+  background-size: 47px 53px, 103px 97px, 83px 71px;
+  background-position: 8px 17px, 52px 8px, 10px 37px;
+  mask-image: linear-gradient(#000, #0006 75%, #0002);
+}
+.winter-season :is(#auth, #home)::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+  height: 6px;
+  background: repeating-linear-gradient(120deg, #ffd487 0 10px, #bd3049 10px 20px, #296f56 20px 30px);
+  box-shadow: 0 1px 14px #ffd48777;
+}
+.winter-season .winter-greeting { display: block; margin: 6px 0 0; color: var(--winter-gold); font-size: clamp(14px, 1.4vw, 19px); font-weight: 900; }
+.winter-greeting span { margin: 0 .25em; color: #fff0b4; }
+.winter-season .brand h1, .winter-season .hero-text h1 { text-shadow: 0 4px 0 var(--winter-red), 0 6px 17px #090e17aa; }
+.winter-season #auth .home-card { border-color: #e8c780; box-shadow: 0 8px 0 #12392b, 0 16px 42px #091d26aa; }
+.winter-season #game.g3d { background: radial-gradient(ellipse at 50% 42%, #d8f2f3, #a1c9dc 72%, #8fb0cc); }
+.winter-season #game.g2d .winter-table-decor { display: block; position: absolute; inset: 18%; z-index: 1; pointer-events: none; }
+.winter-season #game.g2d .board-frame { border-color: #d9ac54; }
+.winter-tree { position: absolute; top: 2%; left: 2%; width: 14%; height: 24%; background: radial-gradient(ellipse at 50% 34%, #ffe1a0 0 7%, transparent 8%), radial-gradient(ellipse at 54% 60%, #f97585 0 7%, transparent 8%), linear-gradient(148deg, #62b790, #144735); clip-path: polygon(50% 0, 80% 36%, 68% 36%, 89% 65%, 76% 65%, 100% 94%, 0 94%, 24% 65%, 11% 65%, 32% 36%, 20% 36%); }
+.winter-tree:nth-child(2) { top: auto; left: auto; right: 1%; bottom: 2%; }
+.winter-gift { position: absolute; top: 19%; left: 11%; width: 7%; aspect-ratio: 1.15; border-radius: 2px; background: linear-gradient(90deg, transparent 42%, #ffe1a0 42% 58%, transparent 58%), linear-gradient(#da4e61 35%, #a72c43 35%); box-shadow: 0 2px 3px #17334250; }
+.winter-gift:last-child { top: auto; left: auto; right: 11%; bottom: 3%; background: linear-gradient(90deg, transparent 42%, #ffe1a0 42% 58%, transparent 58%), linear-gradient(#559f81 35%, #28664f 35%); }
+@media (max-height: 700px) {
+  .winter-season #home .hero-text > p:not(.winter-greeting) { display: none; }
+}

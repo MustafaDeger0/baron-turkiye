@@ -2,6 +2,7 @@
 // Takaslar, "takas olursa kim hangi seti tamamlar?" sorusu simüle edilerek değerlendirilir.
 const crypto = require('crypto');
 const { SQUARES, GROUPS, GROUP_MEMBERS, K, BUILD_LIMIT } = require('./board');
+const { personalities } = require('../public/table-social');
 
 const BOT_NAMES = ['Bot Kemal', 'Bot Ayşe', 'Bot Mehmet', 'Bot Elif', 'Bot Cem', 'Bot Zehra'];
 const RESERVE = 100 * K;          // elde tutulmaya çalışılan nakit
@@ -16,6 +17,15 @@ const LEVELS = {
   hard:   { buyChance: 1,    reserve: 0.5, auction: [1.0, 2.0, 1.45], trades: true, cooldown: 3, accept: 0.15, buildReserve: 0.6, jailPay: true },
 };
 const lvl = (game) => LEVELS[game.botLevel] || LEVELS.normal;
+const BOT_PERSONALITIES = Object.keys(personalities);
+const TEMPERAMENT = {
+  saver: { reserve: 1.9, buildReserve: 1.8, accept: 0.08, cooldown: 2 },
+  trader: { cooldown: 0.5, accept: -0.03, offer: 1.1 },
+  builder: { buildReserve: 0.35, buildFirst: true },
+  bidder: { auction: 1.35, reserve: 0.85 },
+  collector: { nearValue: 0.24, offer: 1.15 },
+};
+const temperament = (bot) => TEMPERAMENT[bot.personality] || {};
 const rand = (a, b) => a + crypto.randomInt(Math.max(1, b - a));
 const groupOf = (i) => (SQUARES[i].type === 'prop' ? SQUARES[i].group : null);
 const groupValue = (g) => GROUP_MEMBERS[g].reduce((t, i) => t + SQUARES[i].price, 0);
@@ -60,12 +70,14 @@ function tradeValueFor(game, pid, t) {
   const myNew = fullGroups(after, pid).filter((g) => !fullGroups(before, pid).includes(g));
   const myLost = fullGroups(before, pid).filter((g) => !fullGroups(after, pid).includes(g));
   const theirNew = fullGroups(after, other).filter((g) => !fullGroups(before, other).includes(g));
+  const nearValue = temperament(game.player(pid) || {}).nearValue || 0;
   myNew.forEach((g) => { v += groupValue(g) * 1.3; });
   myLost.forEach((g) => { v -= groupValue(g) * 1.5; });
   theirNew.forEach((g) => { v -= groupValue(g) * (myNew.length ? 0.9 : 1.6); });
   // tamamlanmaya yakın setimi bozuyorsa ceza
   const nearBefore = nearGroups(before, pid), nearAfter = nearGroups(after, pid);
-  nearBefore.filter((g) => !nearAfter.includes(g) && !fullGroups(after, pid).includes(g)).forEach((g) => { v -= groupValue(g) * 0.4; });
+  nearBefore.filter((g) => !nearAfter.includes(g) && !fullGroups(after, pid).includes(g)).forEach((g) => { v -= groupValue(g) * (0.4 + nearValue); });
+  nearAfter.filter((g) => !nearBefore.includes(g)).forEach((g) => { v += groupValue(g) * nearValue; });
   return v;
 }
 
@@ -81,13 +93,14 @@ function evaluateTrade(game, bot, t) {
   if (t.getCash > bot.cash - RESERVE / 2) return false;
   const v = tradeValueFor(game, bot.id, t);
   const size = [...t.giveProps, ...t.getProps].reduce((s, i) => s + SQUARES[i].price, 0) + t.giveCash + t.getCash;
-  return v > size * lvl(game).accept;
+  return v > size * (lvl(game).accept + (temperament(bot).accept || 0));
 }
 
 // Seti tamamlamak için eksik mülkü isteyen teklif üret
 function proposeTrade(game, bot) {
   if (!lvl(game).trades || game.trades.some((t) => t.from === bot.id)) return null;
-  if ((bot.lastTradeTurn ?? -99) > game.turnCount - lvl(game).cooldown) return null;
+  const strategy = temperament(bot);
+  if ((bot.lastTradeTurn ?? -99) > game.turnCount - Math.ceil(lvl(game).cooldown * (strategy.cooldown || 1))) return null;
   bot.tradeMemory ||= {};
   const now = ownersNow(game);
   // önce en değerli setler
@@ -119,7 +132,7 @@ function proposeTrade(game, bot) {
     });
     // c) Sadece para: setin değerine göre cömert
     [1.5, 2.0, 2.5, 3.0, 3.5].forEach((f) => {
-      const cash = Math.round((SQUARES[want].price * f) / (10 * K)) * 10 * K;
+      const cash = Math.round((SQUARES[want].price * f * (strategy.offer || 1)) / (10 * K)) * 10 * K;
       if (cash <= Math.min(bot.cash - RESERVE, bot.cash * 0.55)) offers.push({ giveProps: [], getProps: [want], giveCash: cash }); // parasının yarısından fazlasını vermez
     });
 
@@ -152,12 +165,17 @@ function animDelay(game) {
 }
 
 function chooseManagement(game, bot) {
+  const strategy = temperament(bot);
+  let unmortgage = null;
   for (const [i, pr] of Object.entries(game.props)) {
     if (pr.owner !== bot.id || !pr.mortgaged) continue;
     const cost = Math.ceil(SQUARES[i].mortgage * 1.1);
-    if (bot.cash - cost > RESERVE * 3 * lvl(game).reserve) return { type: 'unmortgage', idx: +i };
+    if (bot.cash - cost > RESERVE * 3 * lvl(game).reserve * (strategy.reserve || 1)) {
+      unmortgage = { type: 'unmortgage', idx: +i };
+      break;
+    }
   }
-  if ((bot.builds || 0) >= BUILD_LIMIT) return null;
+  if ((unmortgage && !strategy.buildFirst) || (bot.builds || 0) >= BUILD_LIMIT) return unmortgage;
   let best = null;
   for (const g of Object.keys(GROUPS)) {
     if (!game.ownsGroup(bot.id, g)) continue;
@@ -167,18 +185,19 @@ function chooseManagement(game, bot) {
     if (min >= 5) continue;
     const idx = mem.find((i) => game.props[i].houses === min);
     const cost = min === 4 ? GROUPS[g].hotelCost : GROUPS[g].house;
-    if (bot.cash - cost < RESERVE * lvl(game).buildReserve) continue;
+    if (bot.cash - cost < RESERVE * lvl(game).buildReserve * (strategy.buildReserve || 1)) continue;
     if (min < 4 && game.housesLeft <= 0) continue;
     if (min === 4 && game.hotelsLeft <= 0) continue;
     if (best === null || SQUARES[idx].rent[min + 1] > SQUARES[best].rent[game.props[best].houses + 1]) best = idx;
   }
-  return best !== null ? { type: 'build', idx: best } : null;
+  return best !== null ? { type: 'build', idx: best } : unmortgage;
 }
 
 // Botun şu an yapacağı tek eylem (yoksa null)
 function decide(game, bot) {
   if (bot.bankrupt || game.phase === 'gameover') return null;
   if (bot.cash < 0) return { type: '_resolveDebt' };
+  const strategy = temperament(bot);
 
   const offer = game.trades.find((t) => t.to === bot.id);
   if (offer) return { type: evaluateTrade(game, bot, offer) ? 'tradeAccept' : 'tradeReject', id: offer.id };
@@ -191,7 +210,7 @@ function decide(game, bot) {
     let factor = base;
     if (completesGroup(game, bot.id, au.idx)) factor = complete;
     else if (game.active().some((o) => o.id !== bot.id && completesGroup(game, o.id, au.idx))) factor = block;
-    const max = Math.min(s.price * factor, bot.cash - 50 * K);
+    const max = Math.min(s.price * factor * (strategy.auction || 1), bot.cash - 50 * K * (strategy.reserve || 1));
     const inc = Math.max(5 * K, Math.round((s.price * 0.05) / K) * K);
     if (au.bid + inc <= max) return { type: 'bid', amount: au.bid + inc };
     return { type: 'pass' };
@@ -209,7 +228,7 @@ function decide(game, bot) {
   if (game.phase === 'buy') {
     const s = SQUARES[game.pendingBuy];
     const L = lvl(game);
-    const wants = ((bot.cash - s.price >= RESERVE * 0.5 * L.reserve) && Math.random() < L.buyChance) || (completesGroup(game, bot.id, s.index) && bot.cash >= s.price);
+    const wants = ((bot.cash - s.price >= RESERVE * 0.5 * L.reserve * (strategy.reserve || 1)) && Math.random() < L.buyChance) || (completesGroup(game, bot.id, s.index) && bot.cash >= s.price);
     return { type: wants && bot.cash >= s.price ? 'buy' : 'decline' };
   }
   if (game.phase === 'end') return chooseManagement(game, bot) || proposeTrade(game, bot) || { type: 'endTurn' };
@@ -246,4 +265,4 @@ function driveBots(game, now) {
   return changed;
 }
 
-module.exports = { LEVELS, BOT_NAMES, driveBots, decide, evaluateTrade, proposeTrade, tradeValueFor, sensible };
+module.exports = { LEVELS, BOT_NAMES, BOT_PERSONALITIES, driveBots, decide, evaluateTrade, proposeTrade, tradeValueFor, sensible };

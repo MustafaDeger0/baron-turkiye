@@ -62,6 +62,16 @@ function client(token) {
   assert.ok((await emit(sa, 'voice:join', { code: room.code })).ok);
   assert.ok((await emit(sa, 'lobby:start', null)).ok);
   assert.ok((await emit(guest, 'voice:join', { code: room.code })).ok, 'sesli sohbet oyun başlayınca da kullanılabilir');
+  assert.ok((await emit(outsider, 'table:reaction', 'clap')).error, 'başka odadan masaya tepki gönderilemez');
+  assert.ok((await emit(sa, 'table:reaction', { key: 'clap', pid: vb.selfId })).error, 'istemci gönderen kimliği veremez');
+  const reaction = new Promise((resolve) => guest.once('table:reaction', resolve));
+  assert.ok((await emit(sa, 'table:reaction', 'clap')).ok);
+  assert.deepEqual(await reaction, { code: room.code, pid: va.selfId, key: 'clap' });
+  assert.ok((await emit(sa, 'table:reaction', 'nice')).error, 'tepki spamı sınırlandırılır');
+  const guestId = rooms.get(room.code).players.find((p) => p.id === vb.selfId).userId;
+  await db.setMuted(guestId, true);
+  assert.ok((await emit(guest, 'table:reaction', 'clap')).error, 'susturulan hesap tepki gönderemez');
+  await db.setMuted(guestId, false);
   assert.equal((await api('/api/me', null, a.token)).user.chips, 750);
   await runWorld(() => { rooms.get(room.code).game.startsAt = 0; });
   const before = JSON.stringify(rooms.get(room.code).game);

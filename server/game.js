@@ -34,7 +34,7 @@ class Game {
     this.startDelay = opts.startDelay || 0;
     this.botLevel = ['easy', 'normal', 'hard'].includes(opts.botLevel) ? opts.botLevel : 'normal';   // ekranda 3-2-1 geri sayımı için bekleme
     this.players = shuffle(players.map((p) => ({
-      id: p.id, name: p.name, color: p.color, token: p.token, style: p.style || {}, isBot: !!p.isBot,
+      id: p.id, name: p.name, color: p.color, token: p.token, style: p.style || {}, isBot: !!p.isBot, personality: p.personality,
       cash: this.startMoney, pos: 0, inJail: false, jailTurns: 0, jailCards: [],
       bankrupt: false, connected: true, offlineSince: null, debtTo: null, debtSince: null,
     })));

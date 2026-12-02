@@ -22,7 +22,7 @@ const sqSize = (i) => (i % 10 === 0 ? [C, C] : sideOf(i) % 2 === 0 ? [U, C] : [C
 const inward = (i) => new THREE.Vector3(INWARD[sideOf(i)][0], 0, INWARD[sideOf(i)][1]);
 
 // ---------------------------------------------------------------- tahta dokusu
-async function paintBoard(S, squares, groups, ART, ICON) {
+async function paintBoard(S, squares, groups, ART, ICON, winter) {
   const SAMPLE = 'ABCabc0123 İŞĞÜÖÇışğüöç฿';
   try { await Promise.all(['700', '800', '900'].map((w) => document.fonts.load(`${w} 40px Nunito`, SAMPLE))); } catch { /* yazı tipi yoksa da çiz */ }
   const L = 4096, px = L / B, UP = U * px, CP = C * px;
@@ -47,7 +47,9 @@ async function paintBoard(S, squares, groups, ART, ICON) {
   g.fillStyle = '#22384b'; g.fillRect(0, 0, L, L);
   const ci = CP, cw = L - 2 * CP;
   const grd = g.createRadialGradient(L / 2, L / 2 * 0.9, 50, L / 2, L / 2, cw * 0.75);
-  grd.addColorStop(0, '#e9f6fb'); grd.addColorStop(0.5, '#cfe9f4'); grd.addColorStop(1, '#9fd0e6');
+  grd.addColorStop(0, winter ? '#f5faf7' : '#e9f6fb');
+  grd.addColorStop(0.5, winter ? '#d5eeea' : '#cfe9f4');
+  grd.addColorStop(1, winter ? '#b3d8d8' : '#9fd0e6');
   g.fillStyle = grd; g.fillRect(ci, ci, cw, cw);
   // karelerle deniz arasında asfalt yol (beyaz kesikli şeritli, kaldırımlı)
   const RW = ROAD * px;
@@ -62,10 +64,10 @@ async function paintBoard(S, squares, groups, ART, ICON) {
   for (let y = ci + 120; y < ci + cw; y += 150) { g.beginPath(); for (let x = ci; x <= ci + cw; x += 40) g.lineTo(x, y + Math.sin(x / 70) * 14); g.stroke(); }
   // BARON şeridi (izleyiciye dönük: 45° eğik)
   g.save(); g.translate(L / 2, L / 2); g.rotate(-Math.PI / 4); g.translate(0, -cw * 0.3);
-  g.fillStyle = '#9d1424'; g.beginPath(); g.roundRect(-560, -150, 1120, 300, 30); g.fill();
-  g.fillStyle = '#d7263d'; g.beginPath(); g.roundRect(-540, -170, 1080, 300, 30); g.fill();
+  g.fillStyle = winter ? '#123e32' : '#9d1424'; g.beginPath(); g.roundRect(-560, -150, 1120, 300, 30); g.fill();
+  g.fillStyle = winter ? '#28664f' : '#d7263d'; g.beginPath(); g.roundRect(-540, -170, 1080, 300, 30); g.fill();
   drawText('BARON', 0, -40, 900, 230, '#fff', 900);
-  drawText('T Ü R K İ Y E', 0, 85, 700, 70, '#ffe08a', 800);
+  drawText(winter ? 'M U T L U  Y I L L A R' : 'T Ü R K İ Y E', 0, 85, 780, 70, '#ffe08a', 800);
   g.restore();
 
   const imgs = {};
@@ -248,7 +250,40 @@ const UPROT = { 1: [0, 0, 0], 6: [Math.PI, 0, 0], 2: [-Math.PI / 2, 0, 0], 5: [M
 const dieQuat = (v, yaw) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...UPROT[v])));
 
 // ---------------------------------------------------------------- görünüm
-export async function createView(canvas, { squares, groups, ART, ICON, onPick, quality = 'medium' }) {
+function winterDecor() {
+  const group = new THREE.Group();
+  const material = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.7 });
+  const green = material('#15593b'), snow = material('#e8fbf5'), gold = material('#ffd56c');
+  const cherry = material('#c92545'), pine = material('#207f64');
+  const add = (geometry, mat, x, y, z) => {
+    const mesh = new THREE.Mesh(geometry, mat);
+    mesh.position.set(x, y, z);
+    group.add(mesh);
+    return mesh;
+  };
+  add(new THREE.CylinderGeometry(0.35, 0.42, 0.065, 18), snow, 0, 0.035, 0);
+  add(new THREE.CylinderGeometry(0.06, 0.085, 0.22, 8), material('#77533e'), 0, 0.13, 0);
+  [0.34, 0.53, 0.70].forEach((height, level) => {
+    const width = 0.31 - level * 0.065;
+    add(new THREE.ConeGeometry(width, 0.39, 12), green, 0, height, 0);
+    add(new THREE.ConeGeometry(width * 0.54, 0.22, 12), snow, 0, height + 0.092, 0);
+  });
+  const ornament = new THREE.SphereGeometry(0.04, 8, 6);
+  for (let i = 0; i < 7; i++) {
+    const angle = (i / 7) * Math.PI * 2;
+    const radius = i % 2 ? 0.225 : 0.164;
+    add(ornament, i % 2 ? gold : cherry, radius * Math.cos(angle), i % 2 ? 0.24 : 0.46, radius * Math.sin(angle));
+  }
+  add(new THREE.OctahedronGeometry(0.105), gold, 0, 0.98, 0).scale.set(0.85, 1.25, 0.85);
+  [[-0.28, 0.20, cherry], [0.26, 0.23, pine]].forEach(([x, z, color]) => {
+    add(new THREE.BoxGeometry(0.19, 0.15, 0.17), color, x, 0.075, z);
+    add(new THREE.BoxGeometry(0.043, 0.155, 0.176), gold, x, 0.079, z);
+    add(new THREE.BoxGeometry(0.196, 0.022, 0.04), gold, x, 0.149, z);
+  });
+  return group;
+}
+
+export async function createView(canvas, { squares, groups, ART, ICON, onPick, quality = 'medium', winter = false }) {
   const preset = { low: { ratio: 1, shadow: 0, texture: 2048, fps: 30 }, medium: { ratio: 1.5, shadow: 1024, texture: 4096, fps: 45 }, high: { ratio: 2.5, shadow: 2048, texture: 4096, fps: 60 } }[quality] || { ratio: 1, shadow: 0, texture: 2048, fps: 30 };
   const small = Math.min(screen.width, screen.height) < 700;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality !== 'low', alpha: true });
@@ -271,10 +306,10 @@ export async function createView(canvas, { squares, groups, ART, ICON, onPick, q
   const THICK = 0.55;
   const slab = new THREE.Mesh(new RoundedBoxGeometry(B + 0.5, THICK, B + 0.5, 4, 0.12), new THREE.MeshStandardMaterial({ color: '#e9eef3', roughness: 0.8 }));
   slab.position.y = -THICK / 2 - 0.02; slab.castShadow = true; slab.receiveShadow = true; scene.add(slab);
-  const base = new THREE.Mesh(new RoundedBoxGeometry(B + 0.7, 0.35, B + 0.7, 4, 0.12), new THREE.MeshStandardMaterial({ color: '#1d4a6e', roughness: 0.6 }));
+  const base = new THREE.Mesh(new RoundedBoxGeometry(B + 0.7, 0.35, B + 0.7, 4, 0.12), new THREE.MeshStandardMaterial({ color: winter ? '#215c4a' : '#1d4a6e', roughness: 0.6 }));
   base.position.y = -THICK - 0.15; base.castShadow = true; scene.add(base);
   const maxTex = renderer.capabilities.maxTextureSize || 4096;
-  const tcv = await paintBoard(Math.min(preset.texture, maxTex), squares, groups, ART, ICON);
+  const tcv = await paintBoard(Math.min(preset.texture, maxTex), squares, groups, ART, ICON, winter);
   const tex = new THREE.CanvasTexture(tcv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   const top = new THREE.Mesh(new THREE.PlaneGeometry(B, B), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75 }));
   top.rotation.x = -Math.PI / 2; top.receiveShadow = true; scene.add(top);
@@ -292,7 +327,15 @@ export async function createView(canvas, { squares, groups, ART, ICON, onPick, q
   });
   // tahta ortasının köşelerinde ağaç kümeleri
   const inner = B / 2 - C - ROAD - 0.32;
+  const holiday = winter ? winterDecor() : null;
   [[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(([sx, sz], q) => {
+    if (holiday) {
+      const tree = holiday.clone();
+      tree.position.set(sx * (inner - 0.13), 0, sz * (inner - 0.13));
+      tree.rotation.y = q * Math.PI / 2;
+      scene.add(tree);
+      return;
+    }
     [[0, 0], [0.32, -0.05], [0.05, 0.3]].forEach(([dx, dz], k) => {
       const t = treeMesh(q + k); t.position.set(sx * (inner - dx), 0, sz * (inner - dz)); t.scale.setScalar(0.9 + ((q * 3 + k) % 3) * 0.15); scene.add(t);
     });

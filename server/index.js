@@ -7,7 +7,8 @@ const { Server } = require('socket.io');
 const { Game } = require('./game');
 const tl = (n) => `B${Number(n).toLocaleString('tr-TR')}`;
 const { SQUARES, GROUPS, K } = require('./board');
-const { BOT_NAMES, driveBots } = require('./bots');
+const { BOT_NAMES, BOT_PERSONALITIES, driveBots } = require('./bots');
+const { reactions } = require('../public/table-social');
 const { createStore, publicUser } = require('./db');
 const shopCatalog = require('../public/shop-catalog');
 const auth = require('./auth');
@@ -244,7 +245,8 @@ function addPlayer(room, user) {
 function addBot(room) {
   const used = new Set(room.players.map((p) => p.name));
   const name = BOT_NAMES.find((n) => !used.has(n)) || `Bot ${room.players.length + 1}`;
-  const p = { id: `bot-${rid(3)}`, userId: null, name, chips: null, ...pickLook(room), connected: true, socketId: null, isBot: true };
+  const personality = BOT_PERSONALITIES[BOT_NAMES.indexOf(name) % BOT_PERSONALITIES.length];
+  const p = { id: `bot-${rid(3)}`, userId: null, name, personality, chips: null, ...pickLook(room), connected: true, socketId: null, isBot: true };
   room.players.push(p);
   sysChat(room, `${name} masaya oturdu.`);
   return p;
@@ -289,7 +291,7 @@ async function startGame(room) {
     }
     room.status = 'playing';
     room.autoStartAt = null;
-    room.game = new Game(room.players.map((p) => ({ id: p.id, name: p.name, color: p.color, token: p.icon, style: p.style, isBot: p.isBot })),
+    room.game = new Game(room.players.map((p) => ({ id: p.id, name: p.name, color: p.color, token: p.icon, style: p.style, isBot: p.isBot, personality: p.personality })),
       { startMoney: room.startMoney, roundLimit: room.roundLimit, startDelay: 3600, botLevel: room.botLevel });
     room.players.forEach((p) => { if (!p.connected) room.game.setConnected(p.id, false); });
     sysChat(room, room.pot ? `Oyun başladı! Masadaki ödül: ${room.pot} çip.` : 'Oyun başladı, bol şans!');
@@ -351,7 +353,7 @@ function publicRoom(room) {
     maxPlayers: room.maxPlayers, startMoney: room.startMoney, stake: room.stake, pot: room.pot, roundLimit: room.roundLimit,
     hostId: room.hostId, status: room.status, result: room.result, botLevel: room.botLevel || 'normal',
     autoStartAt: room.autoStartAt, serverNow: Date.now(),
-    players: room.players.map(({ id, name, icon, color, connected, isBot, chips, style }) => ({ id, name, icon, color, connected, isBot, chips, style })),
+    players: room.players.map(({ id, name, icon, color, connected, isBot, chips, style, personality }) => ({ id, name, icon, color, connected, isBot, chips, style, personality })),
     chat: room.chat,
     game: room.game ? room.game.toJSON() : null,
   };
@@ -581,6 +583,27 @@ io.on('connection', (socket) => {
     socket.on('debug:end', () => { const { room } = ctx(); if (room && room.game && room.game.phase !== 'gameover') { room.game.forceEnd('test'); settle(room).catch(console.error); broadcast(room); } });
     socket.on('debug:dice', (d) => { const { room } = ctx(); if (room && room.game) room.game.forceDice = Array.isArray(d) ? d : null; });
   }
+
+  let nextReactionAt = 0;
+  socket.on('table:reaction', async (key, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    if (typeof key !== 'string' || !Object.hasOwn(reactions, key)) return reply({ error: 'Tepki bulunamadı.' });
+    const { room, me } = ctx();
+    if (!room || room.status !== 'playing' || !me || me.socketId !== socket.id) return reply({ error: 'Tepkiler oyun sırasında kullanılabilir.' });
+    if (Date.now() < nextReactionAt) return reply({ error: 'Yeni bir tepki için biraz bekle.' });
+    nextReactionAt = Date.now() + 3000;
+    try {
+      const user = await db.byId(uid);
+      if (!socket.connected || !user || user.session_key !== socket.data.sessionKey || user.chat_muted ||
+          ctx().room !== room || room.status !== 'playing' || me.socketId !== socket.id) {
+        return reply({ error: 'Bu masaya tepki gönderilemedi.' });
+      }
+      io.to(room.code).emit('table:reaction', { code: room.code, pid: me.id, key });
+      reply({ ok: true });
+    } catch {
+      reply({ error: 'Tepki gönderilemedi. Tekrar dene.' });
+    }
+  });
 
   socket.on('chat', guard(async (text, cb) => {
     const { room, me } = ctx();

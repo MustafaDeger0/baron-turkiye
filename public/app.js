@@ -13,6 +13,7 @@
   const COLORS = ['#e63946', '#1d7cf2', '#2a9d8f', '#f4a261', '#9b5de5', '#ff4fa3'];
   const GROUP_ORDER = ['kahve', 'acikmavi', 'pembe', 'turuncu', 'kirmizi', 'sari', 'yesil', 'lacivert'];
   const shopCatalog = window.BaronShopCatalog;
+  const { reactions, personalities } = window.BaronTableSocial;
   const shopItem = (category, id) => shopCatalog[category].find((item) => item.id === id);
 
   // ---------- para biçimi: çizgili B ----------
@@ -239,7 +240,7 @@
     if (v3Loading) return v3Loading;
     const generation = viewGeneration;
     v3Loading = import('/3d/view.js').then(async (mod) => {
-      const view = await mod.createView($('#gl3d'), { squares: BOARD.squares, groups: BOARD.groups, ART, ICON, onPick: (i) => openDeed(i), quality: effectiveQuality() });
+      const view = await mod.createView($('#gl3d'), { squares: BOARD.squares, groups: BOARD.groups, ART, ICON, onPick: (i) => openDeed(i), quality: effectiveQuality(), winter: document.documentElement.classList.contains('winter-season') });
       if (generation !== viewGeneration) { view.dispose(); return; }
       V3 = view;
       $('#game').appendChild($('#center'));
@@ -296,6 +297,7 @@
     ['loading', 'auth', 'home', 'shopScreen', 'lobby', 'game'].forEach((s) => $(`#${s}`).classList.toggle('hidden', s !== id));
     if (id === 'home' && token) loadLeaderboard();
     document.body.classList.toggle('ingame', id === 'game');
+    if (id !== 'game') $('#reactionFeed').replaceChildren();
     if (id === 'game') requestAnimationFrame(() => { fitLayout(); if (V3) V3.resize(); if (boardBuilt) layoutPawns(false); });
     if (id === 'home') requestAnimationFrame(fitHome);
   }
@@ -375,6 +377,44 @@
     ['#botsForm', '#createForm', '.settings-card'].forEach((f) => { const el = $(f); if (el && !$('#formStash').contains(el)) $('#formStash').appendChild(el); });
     $('#modal').classList.add('hidden');
   }
+  function personalityLabel(player) {
+    const style = player.isBot && personalities[player.personality];
+    return style ? `<span class="bot-personality" title="${esc(style.description)}">${style.icon} ${style.label}</span>` : '';
+  }
+  $('#reactionBtn').onclick = () => {
+    openModal((el) => {
+      el.innerHTML = `<h3>Masaya tepki gönder</h3><div class="reaction-options">${Object.entries(reactions).map(([key, reaction]) =>
+        `<button type="button" class="btn" data-reaction="${key}"><span aria-hidden="true">${reaction.icon}</span>${reaction.label}</button>`).join('')}</div>`;
+      $$('[data-reaction]', el).forEach((button) => {
+        button.onclick = () => {
+          if (!socket.connected) return toast('Bağlantı yeniden kuruluyor.', 'err');
+          closeModal();
+          socket.timeout(5000).emit('table:reaction', button.dataset.reaction, (error, result) => {
+            if (error || !result?.ok) toast(result?.error || 'Tepki gönderilemedi.', 'err');
+          });
+        };
+      });
+    });
+    modalRender = null;
+    $('[data-reaction]').focus();
+  };
+  socket.on('table:reaction', ({ code, pid, key }) => {
+    const reaction = reactions[key];
+    const player = room?.players.find((p) => p.id === pid);
+    if (!reaction || !player || code !== session?.code || code !== room.code || $('#game').classList.contains('hidden')) return;
+    const feed = $('#reactionFeed');
+    while (feed.childElementCount >= 2) feed.firstElementChild.remove();
+    const card = document.createElement('div');
+    card.className = 'table-reaction';
+    const icon = document.createElement('span');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = reaction.icon;
+    const text = document.createElement('span');
+    text.textContent = `${player.name} · ${reaction.label}`;
+    card.append(icon, text);
+    feed.append(card);
+    setTimeout(() => card.remove(), 2500);
+  });
   $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal' || e.target.closest('[data-close]')) closeModal(); });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
@@ -858,7 +898,7 @@
     $('#lobbyPlayers').innerHTML = room.players.map((p) => `
       <li class="${p.connected ? '' : 'off'}" ${plateAttributes(shopItem('plate', p.style?.plate))}>${chip(p)}
         <b>${esc(p.name)}</b>${p.id === session.pid ? ' <span class="muted">(sen)</span>' : ''}
-        ${p.isBot ? '<span class="badge-s">BOT</span>' : (p.chips != null ? `<span class="muted small">${chips(p.chips)}</span>` : '')}
+        ${p.isBot ? (personalityLabel(p) || '<span class="badge-s">BOT</span>') : (p.chips != null ? `<span class="muted small">${chips(p.chips)}</span>` : '')}
         ${p.id === room.hostId ? '<span class="crown">ODA SAHİBİ</span>' : ''}
         ${p.isBot && host0 ? `<button class="btn sm ghost" data-rmbot="${p.id}" title="Botu çıkar">✕</button>` : ''}
       </li>`).join('') + Array.from({ length: room.maxPlayers - room.players.length }, () => '<li class="muted">Boş koltuk…</li>').join('');
@@ -1622,7 +1662,7 @@
             ${!p.connected && !p.bankrupt ? '<span class="badge-s off">çevrimdışı</span>' : ''}
             ${p.jailCards.length ? `<span class="badge-s" title="Hapisten çıkış kartı">Kart×${p.jailCards.length}</span>` : ''}
           </div>
-          <div class="mini">${mini}</div>
+          ${personalityLabel(p)}<div class="mini">${mini}</div>
         </div>
         <span class="cash ${shown < 0 ? 'neg' : ''}" data-cash="${p.id}" ${p.bankrupt ? 'data-dead="1"' : ''}>${p.bankrupt ? 'İFLAS' : money(shown)}</span>
       </li>`;

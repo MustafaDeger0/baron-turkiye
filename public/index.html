@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="home-layout.css">
 <link rel="stylesheet" href="shop.css">
+<link rel="stylesheet" href="table-season.css">
 <script type="importmap">{ "imports": { "three": "/3d/vendor/three.module.min.js" } }</script>
 <link rel="modulepreload" href="/3d/vendor/three.module.min.js">
 <link rel="modulepreload" href="/3d/vendor/RoundedBoxGeometry.js">
@@ -43,6 +44,7 @@
       <div class="logo-hat" data-hat aria-hidden="true"></div>
       <h1>BARON<small>TÜRKİYE</small></h1>
       <p>Hesabını aç, çiplerini biriktir, Türkiye'nin baronu ol!</p>
+      <p class="winter-greeting"><span aria-hidden="true">✦</span> Mutlu yıllar, Baron! <span aria-hidden="true">✦</span></p>
     </header>
     <div class="card home-card">
       <div class="tabs auth-tabs">
@@ -79,6 +81,7 @@
         <div class="hero-text">
           <h1>BARON<small>TÜRKİYE</small></h1>
           <p>İlleri kap, ev ve otel dik, rakiplerini iflas ettir. <b>Baron sen ol!</b></p>
+          <p class="winter-greeting"><span aria-hidden="true">✦</span> Mutlu yıllar, Baron! <span aria-hidden="true">✦</span></p>
           <button class="btn sm ghost rules-btn" data-rules>📖 Nasıl Oynanır?</button>
         </div>
       </header>
@@ -224,6 +227,10 @@
   <div class="board-dom" aria-hidden="true">
     <div class="board-frame"><div id="board" class="board">
       <div class="center" id="centerDom"><svg class="map" id="map" viewBox="-60 -90 1630 860" preserveAspectRatio="xMidYMid meet"></svg></div>
+      <div class="winter-table-decor" aria-hidden="true">
+        <span class="winter-tree"></span><span class="winter-tree"></span>
+        <span class="winter-gift"></span><span class="winter-gift"></span>
+      </div>
       <div id="tokenLayer" class="token-layer"></div>
     </div></div>
     <div class="deck chance" id="deckChance"></div><div class="deck chest" id="deckChest"><i id="deckChestIcon"></i></div>
@@ -269,10 +276,12 @@
     <button class="tbb" id="leaveGameBtn" title="Oyundan çık">Çık</button>
   </div>
   <div class="tb tb-right">
+    <button class="tbb wide" id="reactionBtn" type="button" aria-label="Masaya tepki gönder">👏<span>Tepki</span></button>
     <button class="tbb wide" id="menuBtn" title="Sohbet, olaylar ve teklifler">💬<span>Sohbet</span><i id="menuBadge" class="badge hidden"></i></button>
     <button class="tbb wide" id="myPropsBtn"><b>🏠</b><span>Mülklerim</span></button>
     <button class="tbb wide" id="tradeBtn"><b>⇄</b><span>Takas</span></button>
   </div>
+  <div id="reactionFeed" class="reaction-feed" role="status" aria-live="polite" aria-atomic="false"></div>
 </section>
 
 <!-- sohbet / olaylar / teklifler -->
@@ -336,6 +345,8 @@
 <script src="voice.js"></script>
 <script src="shop-catalog.js"></script>
 <script src="dice-motion.js"></script>
+<script src="table-social.js"></script>
+<script src="table-season.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

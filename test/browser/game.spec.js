@@ -104,6 +104,7 @@ test('kuşanılan zar ilk atıştan önce 2D tahtada görünür ve hareket eder'
 });
 test('kuşanılan zar atıştan önce ortadaki 3D zarlara uygulanır', async ({ page, request }, info) => {
   test.skip(info.project.name !== 'desktop');
+  await page.clock.install({ time: new Date('2026-12-01T12:00:00+03:00') });
   const account = await login(page, request, 'low');
   const headers = { Authorization: `Bearer ${account.token}` };
   expect((await request.post('/api/shop/buy', { headers, data: { item: 'buzul' } })).ok()).toBe(true);
@@ -117,7 +118,7 @@ test('kuşanılan zar atıştan önce ortadaki 3D zarlara uygulanır', async ({ 
   await expect(page.locator('#gl3d')).toHaveAttribute('data-dice-skin', 'buzul');
   await page.screenshot({ path: info.outputPath('buzul-3d.png') });
   await roll.click();
-  await expect(roll).toBeHidden();
+  await expect(page.locator('#diceSum')).not.toHaveClass(/\bhidden\b/);
   await expect(page.locator('#gl3d')).toHaveAttribute('data-dice-skin', 'buzul');
 });
 test('iki oyuncunun ekranında zar seti sırayla değişir', async ({ page, browser, request }, info) => {
@@ -168,6 +169,27 @@ test('iki oyuncunun ekranında zar seti sırayla değişir', async ({ page, brow
   } finally {
     await other.close();
   }
+});
+test('yılbaşı teması ve bot karakteri 2D masada görünür, tepki gönderilir', async ({ page, request }, info) => {
+  await page.clock.install({ time: new Date('2026-12-01T00:00:00+03:00') });
+  await page.goto('/');
+  await expect(page.locator('#auth .winter-greeting')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('winter-login.png') });
+  const account = await login(page, request);
+  await expect(page.locator('#home .winter-greeting')).toBeVisible();
+  await bots(page);
+  await expect(page.locator('.winter-table-decor')).toBeVisible();
+  await expect(page.locator('#playerList .bot-personality')).toContainText('Tedbirli');
+  await page.locator('#reactionBtn').click();
+  await page.getByRole('button', { name: 'Alkış' }).click();
+  await expect(page.locator('#reactionFeed')).toContainText(`${account.user.name} · Alkış`);
+  await page.screenshot({ path: info.outputPath('winter-table.png') });
+});
+test('yılbaşı teması ocak ayında kalkar', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-01-01T00:00:00+03:00'));
+  await page.goto('/');
+  await expect(page.locator('#auth')).toBeVisible();
+  await expect(page.locator('#auth .winter-greeting')).toBeHidden();
 });
 test('3D dosyası yüklenemeyince otomatik 2D tahtaya geçilir', async ({ page, request }) => {
   await page.route('**/3d/view.js', (route) => route.abort());
